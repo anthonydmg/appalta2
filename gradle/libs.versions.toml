@@ -15,6 +15,7 @@ litert = "1.2.0"
 opencv = "4.5.5"
 nav_version = "2.9.3"
 
+
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
@@ -38,6 +39,7 @@ androidx-material3 = { group = "androidx.compose.material3", name = "material3" 
 androidx-material3-window-size = { group = "androidx.compose.material3", name = "material3-window-size-class" }
 androidx-material3-adaptive = { group = "androidx.compose.material3.adaptive", name = "adaptive" }
 androidx-navigation-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "nav_version"}
+androidx-material2 = { group = "androidx.compose.material", name = "material" }
 
 io-coil-compose = {module = "io.coil-kt:coil-compose", version.ref = "coil"}
 litert = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }

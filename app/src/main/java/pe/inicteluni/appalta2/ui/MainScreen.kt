@@ -1,0 +1,123 @@
+package pe.inicteluni.appalta2.ui
+
+import android.net.Uri
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Scaffold
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavController
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import pe.inicteluni.appalta2.R
+
+@Composable
+fun MainScreen(navController: NavHostController){
+    val innerNavController = rememberNavController()
+    val backStackEntry by innerNavController.currentBackStackEntryAsState()
+    val currentDestination = backStackEntry?.destination?.route?: ""
+    // Rutas que si deben mostrar NavegationBar
+    val bottomBarRoutes = listOf("home", "history")
+
+    Scaffold(
+        bottomBar = {
+            if (currentDestination in bottomBarRoutes) {
+                NavigationBar(
+                    contentColor = Color.White,
+                    containerColor = Color.White
+                ){
+                    NavigationBarItem(
+                        selected = currentDestination == "home",
+                        onClick = { innerNavController.navigate("home")},
+                        icon = { Icon(Icons.Default.Home, contentDescription = "Inicio") },
+                        label = { Text("Inicio") },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Color(0xFF1A793F),
+                            unselectedIconColor = Color.Gray,
+                            selectedTextColor = Color(0xFF1A793F),
+                            unselectedTextColor = Color.Gray,
+                            indicatorColor = Color.Transparent
+                        )
+
+                    )
+
+                    NavigationBarItem(
+                        selected = currentDestination == "cameraPreview",
+                        onClick = {innerNavController.navigate("cameraPreview")},
+                        icon = { Icon(
+                            painter = painterResource(R.drawable.ic_diagnose),
+                            contentDescription = "Diagnosticar",
+                            modifier = Modifier.size(24.dp))
+                        },
+                        label = { Text("Diagnosticar") }
+                    )
+
+                    NavigationBarItem(
+                        selected = currentDestination == "history",
+                        onClick = { innerNavController.navigate("history")},
+                        icon = { Icon(
+                            painter = painterResource(R.drawable.ic_history),
+                            contentDescription = "Historial",
+                            modifier = Modifier.size(24.dp)
+                        )
+                        },
+                        label = { Text("Historial") },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Color(0xFF1A793F),
+                            unselectedIconColor = Color.Gray,
+                            selectedTextColor = Color(0xFF1A793F),
+                            unselectedTextColor = Color.Gray,
+                            indicatorColor = Color.Transparent
+                        )
+                    )
+                }
+            }
+        }
+    ) { padding ->
+
+       NavHost(
+            navController = innerNavController,
+            startDestination = "home",
+            modifier = Modifier.padding(padding)
+        ){
+            composable("home") { HomeScreen(innerNavController) }
+            composable("history") {  HistoryScreen(innerNavController) }
+
+            // Pantallas que no tendran bottonBar
+            composable("cameraPreview") { CameraPreviewScreen(innerNavController)}
+            composable("photoPreview/{uri}/{model_class_id}",
+                arguments = listOf(
+                    navArgument("uri") {type = NavType.StringType},
+                    navArgument("model_class_id"){type = NavType.IntType}
+                )
+            ) { backStackEntry ->
+                val encodedUri = backStackEntry.arguments?.getString("uri")?: ""
+                val decodedUri = Uri.decode(encodedUri)
+                val model_class_id = backStackEntry.arguments?.getInt("model_class_id")?: 0
+
+                PhotoPreviewScreen(uri = decodedUri,
+                    model_class_id = model_class_id,
+                    navController = innerNavController)
+            }
+        }
+    }
+
+}

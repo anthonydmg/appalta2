@@ -66,9 +66,11 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import androidx.window.core.layout.WindowSizeClass
 import androidx.window.core.layout.WindowWidthSizeClass
 import pe.inicteluni.appalta2.ui.theme.Appalta2Theme
@@ -80,6 +82,9 @@ import coil.compose.AsyncImage
 import pe.inicteluni.appalta2.ui.LoginScreen
 import pe.inicteluni.appalta2.ui.HomeScreen
 import pe.inicteluni.appalta2.ui.CameraPreviewScreen
+import pe.inicteluni.appalta2.ui.PhotoPreviewScreen
+import pe.inicteluni.appalta2.ui.HistoryScreen
+import pe.inicteluni.appalta2.ui.MainScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,7 +93,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             Appalta2Theme {
                 Surface(modifier = Modifier.fillMaxSize(),
-                    color = Color(0xFFE8F9C8)
+                    color = Color.White//Color(0xFFE8F9C8)
                 ) {
                     AppNavigation()
                 }
@@ -104,9 +109,16 @@ fun AppNavigation(){
         navController = navController,
         startDestination = "login"
     ){
-        composable("login") { LoginScreen(navController) }
-        composable("home") { HomeScreen(navController) }
-        composable("cameraPreview") { CameraPreviewScreen(navController)}
+        composable("login") {
+            LoginScreen(
+                onLoginSuccess = {
+                    navController.navigate("main")
+                })
+        }
+
+        composable("main") {
+            MainScreen(navController)
+        }
     }
 }
 

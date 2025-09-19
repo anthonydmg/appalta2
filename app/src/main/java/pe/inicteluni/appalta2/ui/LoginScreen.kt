@@ -39,7 +39,7 @@ import pe.inicteluni.appalta2.R
 
 @Composable
 fun LoginScreen(
-    navController: NavController,
+    onLoginSuccess: () -> Unit,
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfo().windowSizeClass,
 ){
     var username by remember { mutableStateOf("") }
@@ -60,7 +60,7 @@ fun LoginScreen(
         Image(
             painter = painterResource(id = R.drawable.ic_avocado_home),
             contentDescription = "Logo",
-            modifier = Modifier.size(150.dp))
+            modifier = Modifier.size(200.dp))
 
         Text(
             text = "APPALTA",
@@ -104,7 +104,7 @@ fun LoginScreen(
         Spacer(modifier = Modifier.height(20.dp))
         Button(
             onClick = {
-                navController.navigate("home")
+                onLoginSuccess()
             },
             colors = ButtonDefaults.buttonColors(contentColor = Color(0xFF4ADE80)),
             shape = RoundedCornerShape(10.dp),
