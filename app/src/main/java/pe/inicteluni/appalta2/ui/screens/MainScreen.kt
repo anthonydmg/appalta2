@@ -1,4 +1,4 @@
-package pe.inicteluni.appalta2.ui
+package pe.inicteluni.appalta2.ui.screens
 
 import android.net.Uri
 import androidx.compose.foundation.layout.padding
@@ -13,13 +13,10 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -102,7 +99,7 @@ fun MainScreen(navController: NavHostController){
             composable("history") {  HistoryScreen(innerNavController) }
 
             // Pantallas que no tendran bottonBar
-            composable("cameraPreview") { CameraPreviewScreen(innerNavController)}
+            composable("cameraPreview") { CameraPreviewScreen(innerNavController) }
             composable("photoPreview/{uri}/{model_class_id}",
                 arguments = listOf(
                     navArgument("uri") {type = NavType.StringType},

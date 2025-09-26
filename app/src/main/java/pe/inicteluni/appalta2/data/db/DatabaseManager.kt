@@ -2,8 +2,10 @@ package pe.inicteluni.appalta2.data.db
 
 import android.content.Context
 import android.content.ContentValues
+import android.provider.ContactsContract.CommonDataKinds.Email
 import pe.inicteluni.appalta2.data.models.DiagnoseClass
 import pe.inicteluni.appalta2.data.models.Diagnostico
+import pe.inicteluni.appalta2.data.models.User
 
 class DatabaseManager(context: Context){
     private val dbHelper = AppDatabase(context)
@@ -129,5 +131,52 @@ class DatabaseManager(context: Context){
         cursor.close()
         db.close()
         return list
+    }
+
+    fun insertUser(email: String, password_hash : String, fisrtname: String? = null, father_lastname: String? = null, mother_lastname: String? = null): Boolean{
+        val db = dbHelper.writableDatabase
+        val values = ContentValues().apply {
+            put("email", email)
+            put("password_hash", password_hash)
+            put("fisrtname", fisrtname)
+            put("father_lastname", father_lastname)
+            put("mother_lastname", mother_lastname)
+        }
+
+        return db.insert("users", null, values) != -1L
+    }
+
+    fun getUser(email: String): User? {
+        val db = dbHelper.readableDatabase
+        val cursor = db.rawQuery("SELECT * FROM users WHERE email=?", arrayOf(email))
+        return if (cursor.moveToFirst()) {
+            val user = User(
+                id = cursor.getInt(cursor.getColumnIndexOrThrow("id")),
+                email = cursor.getString(cursor.getColumnIndexOrThrow("email")),
+                password_hash = cursor.getString(cursor.getColumnIndexOrThrow("password_hash")),
+                first_name = cursor.getString(cursor.getColumnIndexOrThrow("first_name")),
+                father_lastname = cursor.getString(cursor.getColumnIndexOrThrow("father_lastname")),
+                mother_lastname = cursor.getString(cursor.getColumnIndexOrThrow("mother_lastname"))
+            )
+            cursor.close()
+            user
+        } else null
+    }
+
+    fun getUserByEmailAndPassword(email: String, passwordHash: String): User? {
+        val db = dbHelper.readableDatabase
+        val cursor = db.rawQuery("SELECT * FROM users WHERE email=? AND password_hash=?", arrayOf(email, passwordHash))
+        return if (cursor.moveToFirst()) {
+            val user = User(
+                id = cursor.getInt(cursor.getColumnIndexOrThrow("id")),
+                email = cursor.getString(cursor.getColumnIndexOrThrow("email")),
+                password_hash = cursor.getString(cursor.getColumnIndexOrThrow("password_hash")),
+                first_name = cursor.getString(cursor.getColumnIndexOrThrow("first_name")),
+                father_lastname = cursor.getString(cursor.getColumnIndexOrThrow("father_lastname")),
+                mother_lastname = cursor.getString(cursor.getColumnIndexOrThrow("mother_lastname"))
+            )
+            cursor.close()
+            user
+        } else null
     }
 }

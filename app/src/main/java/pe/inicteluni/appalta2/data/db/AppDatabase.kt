@@ -51,12 +51,27 @@ class AppDatabase(context: Context):
                     )
                 """.trimIndent()
         )
+        // Tabla Usuario local
+        db.execSQL(
+            """
+                CREATE TABLE IF NOT EXISTS users (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    email TEXT UNIQUE,
+                    password_hash TEXT,
+                    firstname TEXT,
+                    father_lastname TEXT,
+                    mother_lastname TEXT,
+                    device_id TEXT
+                )
+            """.trimIndent()
+        )
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         db.execSQL("DROP TABLE IF EXISTS diagnostico")
         db.execSQL("DROP TABLE IF EXISTS imagen")
         db.execSQL("DROP TABLE IF EXISTS clase_diagnostico")
+        db.execSQL("DROP TABLE IF EXISTS users")
         onCreate(db)
     }
 
@@ -68,7 +83,7 @@ class AppDatabase(context: Context):
 
     companion object {
         const val DATABASE_NAME = "app_database.db"
-        const val DATABASE_VERSION = 5
+        const val DATABASE_VERSION = 2
 
     }
 }

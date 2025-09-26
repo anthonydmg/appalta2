@@ -1,9 +1,9 @@
-package pe.inicteluni.appalta2.ui
+package pe.inicteluni.appalta2.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,13 +13,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,18 +35,45 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation.NavController
 import androidx.window.core.layout.WindowSizeClass
 import androidx.window.core.layout.WindowWidthSizeClass
 import pe.inicteluni.appalta2.R
+import pe.inicteluni.appalta2.ui.theme.GreenPrimary
+import pe.inicteluni.appalta2.ui.viewmodels.AuthState
+import pe.inicteluni.appalta2.ui.viewmodels.AuthViewModel
+
 
 @Composable
 fun LoginScreen(
+    authViewModel: AuthViewModel,
     onLoginSuccess: () -> Unit,
+    goToRegister: () -> Unit,
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfo().windowSizeClass,
 ){
-    var username by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf(value = "") }
+
+    val state by authViewModel.state.collectAsState()
+    val isLoading = state is AuthState.Loading
+
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    when (val s = state){
+        is AuthState.Success -> {
+            LaunchedEffect(s) {
+                onLoginSuccess()
+            }
+        }
+
+        is AuthState.Error -> {
+            LaunchedEffect(s) {
+                snackbarHostState.showSnackbar(s.message?: "Error desconocido")
+                authViewModel.resetState()
+            }
+        }
+        else -> {}
+    }
+
     val iconSize = when (windowSizeClass.windowWidthSizeClass){
         WindowWidthSizeClass.COMPACT -> 24.dp
         WindowWidthSizeClass.MEDIUM -> 36.dp
@@ -64,15 +94,16 @@ fun LoginScreen(
 
         Text(
             text = "APPALTA",
-            fontSize = 26.sp,
+            fontSize = 28.sp,
             fontWeight = FontWeight.Bold
         )
         Spacer(modifier = Modifier.height(12.dp))
         // User
         OutlinedTextField(
-            value = username,
-            onValueChange = {username = it},
-            label = { Text("Usuario") },
+            value = email,
+            onValueChange = {email = it},
+            label = { Text("Correo electrónico") },
+            enabled = !isLoading,
             leadingIcon = {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_user_login),
@@ -89,6 +120,7 @@ fun LoginScreen(
             value = password,
             onValueChange = {password = it},
             label = { Text("Contraseña") },
+            enabled = !isLoading,
             leadingIcon = {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_password_login),
@@ -102,31 +134,52 @@ fun LoginScreen(
         )
 
         Spacer(modifier = Modifier.height(20.dp))
+        TextButton(onClick = {}) {
+            Text("¿Olvidaste tu contraseña?", color = Color.Gray, fontSize = 14.sp)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
         Button(
             onClick = {
-                onLoginSuccess()
+                authViewModel.login(email.trim(), password)
+                //onLoginSuccess()
             },
+            enabled = !isLoading,
             colors = ButtonDefaults.buttonColors(contentColor = Color(0xFF4ADE80)),
             shape = RoundedCornerShape(10.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp)
         ) {
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp), // Tamaño pequeño para encajar
+                    color = Color.White, // Color del indicador para que contraste con el fondo del botón
+                    strokeWidth = 3.dp
+                )
+            } else {
             Text("INICIAR",
                 color = Color.White,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
+            }
         }
+
+
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        TextButton(onClick = {}) {
-            Text("¿Olvidaste tu contraseña?", color = Color.Gray, fontSize = 14.sp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ){
+            Text("¿No tienes cuenta?", color = Color.Gray, fontSize = 14.sp)
+            TextButton(onClick = { goToRegister()}) {
+                Text("Unete", color = GreenPrimary, fontSize = 14.sp)
+            }
         }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        OutlinedButton(
+        /*OutlinedButton(
             onClick = {},
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -134,7 +187,7 @@ fun LoginScreen(
             border = BorderStroke(2.dp, Color(0xFF4ADE80))
         ) {
             Text("SOLICITAR LICENCIA")
-        }
+        }*/
 
         Spacer(modifier = Modifier.height(12.dp))
 

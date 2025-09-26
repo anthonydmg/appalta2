@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.foundation.Image
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -31,7 +30,6 @@ import androidx.camera.view.PreviewView
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.core.Preview
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,61 +39,84 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonColors
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import androidx.navigation.NavType
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
-import androidx.window.core.layout.WindowSizeClass
-import androidx.window.core.layout.WindowWidthSizeClass
 import pe.inicteluni.appalta2.ui.theme.Appalta2Theme
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import coil.compose.AsyncImage
-import pe.inicteluni.appalta2.ui.LoginScreen
-import pe.inicteluni.appalta2.ui.HomeScreen
-import pe.inicteluni.appalta2.ui.CameraPreviewScreen
-import pe.inicteluni.appalta2.ui.PhotoPreviewScreen
-import pe.inicteluni.appalta2.ui.HistoryScreen
-import pe.inicteluni.appalta2.ui.MainScreen
+import pe.inicteluni.appalta2.data.AuthRepository
+import pe.inicteluni.appalta2.data.db.DatabaseManager
+import pe.inicteluni.appalta2.data.db.SharedPrefManager
+import pe.inicteluni.appalta2.network.RetrofitClient
+import pe.inicteluni.appalta2.ui.screens.LoginScreen
+import pe.inicteluni.appalta2.ui.screens.MainScreen
+import pe.inicteluni.appalta2.ui.screens.RegisterScreen
+import pe.inicteluni.appalta2.ui.screens.SplashScreen
+import pe.inicteluni.appalta2.ui.viewmodels.AuthViewModel
+import pe.inicteluni.appalta2.ui.viewmodels.SplashViewModel
 
 class MainActivity : ComponentActivity() {
+
+    class AuthVMFactory(private val repo: AuthRepository): ViewModelProvider.Factory {
+        override fun <T: ViewModel> create(modelClass: Class<T>): T {
+            if(modelClass.isAssignableFrom(AuthViewModel::class.java)) {
+                @Suppress("UNCHECKED_CAST")
+                return AuthViewModel(repo) as T
+            }
+            throw IllegalArgumentException("Unknown ViewModel class")
+        }
+    }
+
+    class SplashVMFactory(private val repo: AuthRepository) : ViewModelProvider.Factory {
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            if (modelClass.isAssignableFrom(SplashViewModel::class.java)) {
+                @Suppress("UNCHECKED_CAST")
+                return SplashViewModel(repo) as T
+            }
+            throw IllegalArgumentException("Unknown ViewModel class")
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val api = RetrofitClient.provideApiService()
+        val prefs = SharedPrefManager(this)
+        val dbManager = DatabaseManager(this)
+        val repo = AuthRepository(api, prefs, dbManager, this)
+        val authFactory = AuthVMFactory(repo)
+        val splashFactory = SplashVMFactory(repo)
+        // Create viewmodels
+        val authViewModel = ViewModelProvider(this, authFactory).get(AuthViewModel::class.java)
+        val splashViewModel = ViewModelProvider(this, splashFactory).get(SplashViewModel::class.java)
+
         enableEdgeToEdge()
         setContent {
             Appalta2Theme {
                 Surface(modifier = Modifier.fillMaxSize(),
                     color = Color.White//Color(0xFFE8F9C8)
                 ) {
-                    AppNavigation()
+                    AppNavigation(authViewModel = authViewModel, splashViewModel = splashViewModel)
                 }
             }
         }
@@ -103,17 +124,38 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun AppNavigation(){
+fun AppNavigation(authViewModel: AuthViewModel, splashViewModel: SplashViewModel){
     val navController = rememberNavController()
     NavHost(
         navController = navController,
         startDestination = "login"
     ){
+        composable("splash") {
+            SplashScreen(navController = navController, splashViewModel = splashViewModel)
+        }
+
         composable("login") {
             LoginScreen(
+                authViewModel = authViewModel,
                 onLoginSuccess = {
+                    navController.navigate("main"){ popUpTo("login"){ inclusive = true } }
+                },
+                goToRegister = {
+                    navController.navigate("register")
+                }
+                )
+        }
+
+        composable(route = "register") {
+            RegisterScreen(
+                authViewModel = authViewModel,
+                onRegisterSuccess = {
                     navController.navigate("main")
-                })
+                },
+                goToLogin = {
+                    navController.navigate("login")
+                }
+            )
         }
 
         composable("main") {
