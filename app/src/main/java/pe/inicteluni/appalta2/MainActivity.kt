@@ -78,7 +78,7 @@ import pe.inicteluni.appalta2.ui.viewmodels.SplashViewModel
 
 class MainActivity : ComponentActivity() {
 
-    class AuthVMFactory(private val repo: AuthRepository): ViewModelProvider.Factory {
+    /*class AuthVMFactory(private val repo: AuthRepository): ViewModelProvider.Factory {
         override fun <T: ViewModel> create(modelClass: Class<T>): T {
             if(modelClass.isAssignableFrom(AuthViewModel::class.java)) {
                 @Suppress("UNCHECKED_CAST")
@@ -96,11 +96,11 @@ class MainActivity : ComponentActivity() {
             }
             throw IllegalArgumentException("Unknown ViewModel class")
         }
-    }
+    }*/
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val api = RetrofitClient.provideApiService()
+        /*val api = RetrofitClient.provideApiService()
         val prefs = SharedPrefManager(this)
         val dbManager = DatabaseManager(this)
         val repo = AuthRepository(api, prefs, dbManager, this)
@@ -109,14 +109,15 @@ class MainActivity : ComponentActivity() {
         // Create viewmodels
         val authViewModel = ViewModelProvider(this, authFactory).get(AuthViewModel::class.java)
         val splashViewModel = ViewModelProvider(this, splashFactory).get(SplashViewModel::class.java)
-
+        */
         enableEdgeToEdge()
         setContent {
             Appalta2Theme {
                 Surface(modifier = Modifier.fillMaxSize(),
                     color = Color.White//Color(0xFFE8F9C8)
                 ) {
-                    AppNavigation(authViewModel = authViewModel, splashViewModel = splashViewModel)
+                    Text("Hola Mundo")
+                    //AppNavigation(authViewModel = authViewModel, splashViewModel = splashViewModel)
                 }
             }
         }
