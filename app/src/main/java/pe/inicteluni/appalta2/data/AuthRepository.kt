@@ -3,6 +3,8 @@ package pe.inicteluni.appalta2.data
 import android.content.Context
 import android.net.NetworkCapabilities
 import android.os.Build
+import retrofit2.HttpException
+
 import okio.IOException
 import pe.inicteluni.appalta2.data.db.DatabaseManager
 import pe.inicteluni.appalta2.data.db.SharedPrefManager
@@ -10,7 +12,9 @@ import pe.inicteluni.appalta2.network.ApiService
 import pe.inicteluni.appalta2.network.LoginRequest
 import pe.inicteluni.appalta2.network.RefreshRequest
 import pe.inicteluni.appalta2.network.RegisterRequest
+import pe.inicteluni.appalta2.network.ResendVerificationRequest
 import pe.inicteluni.appalta2.utils.hashPassword
+import retrofit2.Response
 
 // funciona como un enum pero mas dinamico y usa herencia
 sealed class SessionResult {
@@ -89,17 +93,41 @@ class AuthRepository(
                     return Result.success(LoginResponseLocal.Remote(email, name))
 
                 } else {
-                    return Result.failure(Exception("Credenciales inválidas (servidor)"))
+                    val errorBody = resp.errorBody()?.string()
+                    when (resp.code()) {
+                        403 -> {
+                            if (errorBody?.contains("Correo no verificado") == true) {
+                                return Result.failure(Exception("UNVERIFIED"))
+                            }
+                        }
+                        401 -> {
+                            return Result.failure(Exception("INVALID_CREDENTIALS"))
+                        }
+
+                        422 -> {
+                            return Result.failure(Exception("Correo No Valido"))
+                        }
+                    }
+                    return Result.failure(Exception("Error del servidor: ${resp.code()}"))
                 }
-            } catch (e: IOException){
+            } catch (e: HttpException){
                 // error de red: intentar login local (pero solo si email coincide con active_user_email)
-                if (activeEmail != null && activeEmail == email) {
+                val errorBody = e.response()?.errorBody()?.string()
+
+                if (e.code() == 403 && errorBody?.contains("Correo no verificado") == true) {
+                    return Result.failure(Exception("UNVERIFIED"))
+                } else {
+                    return  Result.failure(e)
+                }
+
+                /*if (activeEmail != null && activeEmail == email) {
                     val local = dbManager.getUserByEmailAndPassword(email, passwordHash)
                     if (local != null) return Result.success(LoginResponseLocal.Local(local.email, local.first_name))
                     return Result.failure(Exception("Sin conexión y credenciales locales inválidas"))
                 } else {
                     return Result.failure(Exception("Sin conexión y no hay usuario activo guardado"))
-                }
+                }*/
+
             } catch (e: Exception) {
                 return Result.failure(e)
             }
@@ -139,6 +167,14 @@ class AuthRepository(
     fun logout() {
         prefs.clearTokens()
         prefs.clearActiveUser()
+    }
+
+    suspend fun resendVerification(email: String): Response<Unit> {
+        return api.resendVerification(ResendVerificationRequest(email))
+    }
+
+    suspend fun forgotPassword(email: String): Response<Unit> {
+        return api.forgotPassword(mapOf("email" to email))
     }
 }
 

@@ -97,7 +97,7 @@ fun MainScreen(navController: NavHostController){
         ){
             composable("home") { HomeScreen(innerNavController) }
             composable("history") {  HistoryScreen(innerNavController) }
-
+            composable("guide") { GuideScreen() }
             // Pantallas que no tendran bottonBar
             composable("cameraPreview") { CameraPreviewScreen(innerNavController) }
             composable("photoPreview/{uri}/{model_class_id}",

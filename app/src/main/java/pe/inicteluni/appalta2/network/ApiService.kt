@@ -27,6 +27,10 @@ data class TokenResponse(
     val refresh_token: String
 )
 
+data class ResendVerificationRequest(
+    val email: String
+)
+
 interface ApiService {
     @POST("/api/register")
     suspend fun register(@Body request: RegisterRequest): Response<Unit>
@@ -37,4 +41,9 @@ interface ApiService {
     @POST("/api/refresh")
     suspend fun refresh(@Body request: String): Response<TokenResponse>
 
+    @POST("/api/resend-verification")
+    suspend fun resendVerification(@Body request: ResendVerificationRequest): Response<Unit>
+
+    @POST("/api/password/forgot")
+    suspend fun forgotPassword(@Body request: Map<String, String>): Response<Unit>
 }

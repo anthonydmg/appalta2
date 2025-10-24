@@ -69,6 +69,7 @@ import pe.inicteluni.appalta2.data.AuthRepository
 import pe.inicteluni.appalta2.data.db.DatabaseManager
 import pe.inicteluni.appalta2.data.db.SharedPrefManager
 import pe.inicteluni.appalta2.network.RetrofitClient
+import pe.inicteluni.appalta2.ui.screens.ForgotPasswordScreen
 import pe.inicteluni.appalta2.ui.screens.LoginScreen
 import pe.inicteluni.appalta2.ui.screens.MainScreen
 import pe.inicteluni.appalta2.ui.screens.RegisterScreen
@@ -142,9 +143,13 @@ fun AppNavigation(authViewModel: AuthViewModel, splashViewModel: SplashViewModel
                     navController.navigate("main"){ popUpTo("login"){ inclusive = true } }
                 },
                 goToRegister = {
+                    authViewModel.resetState()
                     navController.navigate("register")
-                }
-                )
+                },
+                resendEmail = { email -> authViewModel.resendVerification(email)},
+                goToForgotPassword = {
+                    navController.navigate("forgotPassword")
+                })
         }
 
         composable(route = "register") {
@@ -154,6 +159,7 @@ fun AppNavigation(authViewModel: AuthViewModel, splashViewModel: SplashViewModel
                     navController.navigate("main")
                 },
                 goToLogin = {
+                    authViewModel.resetState()
                     navController.navigate("login")
                 }
             )
@@ -161,6 +167,13 @@ fun AppNavigation(authViewModel: AuthViewModel, splashViewModel: SplashViewModel
 
         composable("main") {
             MainScreen(navController)
+        }
+
+        composable("forgotPassword") {
+            ForgotPasswordScreen(
+                authViewModel = authViewModel,
+                goToLogin = { navController.popBackStack("login", false) }
+            )
         }
     }
 }

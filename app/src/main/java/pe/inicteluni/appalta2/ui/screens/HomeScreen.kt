@@ -136,7 +136,9 @@ fun HomeScreen(navController : NavController){
             Spacer(modifier = Modifier.height(16.dp))
             // Boton Consejos
             Button(
-                onClick = {},
+                onClick = {
+                    navController.navigate("guide")
+                },
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEFD9BE)),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.fillMaxWidth(),

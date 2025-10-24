@@ -11,8 +11,9 @@ import pe.inicteluni.appalta2.data.LoginResponseLocal
 sealed class AuthState {
     object Idle: AuthState()
     object Loading : AuthState()
-    data class Success(val email: String, val name: String): AuthState()
+    data class Success(val message: String): AuthState()
     data class Error(val message: String): AuthState()
+    data class Info(val message: String): AuthState()
 }
 
 class AuthViewModel(private val repo: AuthRepository): ViewModel() {
@@ -39,7 +40,7 @@ class AuthViewModel(private val repo: AuthRepository): ViewModel() {
             )
 
             if (res.isSuccess) {
-                _state.value = AuthState.Success(email, firstname)
+                _state.value = AuthState.Success("Registro Exitoso")
             } else {
                 _state.value = AuthState.Error(res.exceptionOrNull()?.message?: "Error en registro")
             }
@@ -52,8 +53,8 @@ class AuthViewModel(private val repo: AuthRepository): ViewModel() {
             val res = repo.login(email, password)
             if (res.isSuccess) {
                 when (val r = res.getOrNull()) {
-                    is LoginResponseLocal.Remote -> _state.value = AuthState.Success(r.email, r.name)
-                    is LoginResponseLocal.Local -> _state.value = AuthState.Success(r.email, r.name)
+                    is LoginResponseLocal.Remote -> _state.value = AuthState.Success("Crendiales Validas")
+                    is LoginResponseLocal.Local -> _state.value = AuthState.Success("Crendiales Validas")
                     else -> _state.value = AuthState.Error("Respuesta inesperada")
                 }
             }else {
@@ -67,7 +68,40 @@ class AuthViewModel(private val repo: AuthRepository): ViewModel() {
         _state.value = AuthState.Idle
     }
 
+
     fun resetState() {
         _state.value = AuthState.Idle
+    }
+
+    fun resendVerification(email: String){
+        viewModelScope.launch {
+            _state.value = AuthState.Loading
+            try {
+                val res = repo.resendVerification(email)
+                if (res.isSuccessful) {
+                    _state.value = AuthState.Info(res.message())
+                }else{
+                    _state.value = AuthState.Error("No se pudo reenviar el correo")
+                }
+            } catch (e: Exception) {
+                _state.value = AuthState.Error("Error al reenviar el correo")
+            }
+        }
+    }
+
+    fun forgotPassword(email: String){
+        viewModelScope.launch {
+            _state.value = AuthState.Loading
+            try {
+                val response = repo.forgotPassword(email)
+                if (response.isSuccessful) {
+                    _state.value = AuthState.Success("Correo de recuperación enviado.")
+                } else {
+                    _state.value = AuthState.Error("Error al enviar correo.")
+                }
+            } catch (e: Exception) {
+                _state.value = AuthState.Error(e.message ?: "Error desconocido")
+            }
+        }
     }
 }
