@@ -27,11 +27,14 @@ import androidx.navigation.NavHostController
 import pe.inicteluni.appalta2.R
 import pe.inicteluni.appalta2.data.SessionResult
 import pe.inicteluni.appalta2.ui.viewmodels.SplashViewModel
+import pe.inicteluni.appalta2.ui.viewmodels.UserViewModel
+
 val AvocadoGreen = Color(0xFF538D22) // Usando un código hexadecimal para un verde oliva.
 
 @Composable
 fun SplashScreen(navController: NavHostController,
-                 splashViewModel: SplashViewModel) {
+                 splashViewModel: SplashViewModel,
+                 userViewModel : UserViewModel) {
 
     val state = splashViewModel.state.collectAsState()
 
@@ -68,6 +71,7 @@ fun SplashScreen(navController: NavHostController,
             if (res.isSuccess){
                 when (res.getOrNull()) {
                     SessionResult.Authenticated -> {
+                        userViewModel.loadActiveUser()
                         navController.navigate("main") { popUpTo("splash")  { inclusive = true } }
                     }
 

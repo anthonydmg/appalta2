@@ -49,11 +49,13 @@ import pe.inicteluni.appalta2.ui.components.SuccessDialog
 import pe.inicteluni.appalta2.ui.theme.GreenPrimary
 import pe.inicteluni.appalta2.ui.viewmodels.AuthState
 import pe.inicteluni.appalta2.ui.viewmodels.AuthViewModel
+import pe.inicteluni.appalta2.ui.viewmodels.UserViewModel
 
 
 @Composable
 fun LoginScreen(
     authViewModel: AuthViewModel,
+    userViewModel: UserViewModel,
     onLoginSuccess: () -> Unit,
     goToRegister: () -> Unit,
     resendEmail: (email: String) -> Unit,
@@ -75,6 +77,7 @@ fun LoginScreen(
     when (val s = state){
         is AuthState.Success -> {
             LaunchedEffect(s) {
+                userViewModel.loadUserByEmail(email.trim())
                 onLoginSuccess()
             }
         }

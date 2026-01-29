@@ -82,13 +82,28 @@ class AuthRepository(
 
                     val user = dbManager.getUser(email)
                     if (user == null){
+
                         dbManager.insertUser(
+                            fisrtname = body.user_info.firstname,
+                            father_lastname = body.user_info.father_lastname,
+                            mother_lastname = body.user_info.mother_lastname,
                             email = email,
                             password_hash = passwordHash
                         )
+                    }else {
+                        dbManager.updateUserData(
+                            email = email,
+                            firstname = body.user_info.firstname,
+                            fatherLastname = body.user_info.father_lastname,
+                            motherLastname = body.user_info.mother_lastname,
+                        )
+
+                        if (user.password_hash != passwordHash){
+                            dbManager.updateUserPassword(email, passwordHash)
+                        }
                     }
 
-                    val name = user?.first_name?: ""
+                    val name = body.user_info.firstname
 
                     return Result.success(LoginResponseLocal.Remote(email, name))
 
@@ -133,13 +148,13 @@ class AuthRepository(
             }
         } else {
             // NO HAY RED: validar localmente SOLO si coincide con active_user_email
-            if (activeEmail != null && activeEmail == email) {
+            //if (activeEmail != null && activeEmail == email) {
                 val local = dbManager.getUserByEmailAndPassword(email, passwordHash)
-                if (local != null) return Result.success(LoginResponseLocal.Local(local.email, local.first_name))
+                if (local != null) return Result.success(LoginResponseLocal.Local(local.email, local.firstname))
                 return Result.failure(Exception("Credenciales locales inválidas"))
-            } else {
-                return Result.failure(Exception("No hay internet y este no es el usuario activo"))
-            }
+            //} else {
+                //return Result.failure(Exception("No hay internet y este no es el usuario activo"))
+            //}
         }
     }
 

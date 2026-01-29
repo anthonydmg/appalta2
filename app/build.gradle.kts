@@ -37,6 +37,10 @@ android {
     buildFeatures {
         compose = true
     }
+
+    androidResources {
+        noCompress += listOf("tflite", "lite")
+    }
 }
 
 dependencies {

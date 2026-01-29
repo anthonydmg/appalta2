@@ -85,7 +85,7 @@ fun ForgotPasswordScreen(
             onClick = { authViewModel.forgotPassword(email) },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Enviar enlace")
+            Text("Enviar correo")
         }
     }
 }

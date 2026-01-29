@@ -22,9 +22,16 @@ data class RegisterRequest(
 data class RefreshRequest(
     val refresh_token: String)
 
+data class UserInfo(
+    val firstname: String,
+    val father_lastname: String,
+    val mother_lastname: String,
+    val email: String
+)
 data class TokenResponse(
     val access_token: String,
-    val refresh_token: String
+    val refresh_token: String,
+    val user_info: UserInfo
 )
 
 data class ResendVerificationRequest(

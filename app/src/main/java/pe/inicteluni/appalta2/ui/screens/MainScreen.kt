@@ -25,9 +25,13 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import pe.inicteluni.appalta2.R
+import pe.inicteluni.appalta2.ui.viewmodels.UserViewModel
 
 @Composable
-fun MainScreen(navController: NavHostController){
+fun MainScreen(
+    navController: NavHostController,
+    userViewModel: UserViewModel,
+    onLogout: () -> Unit){
     val innerNavController = rememberNavController()
     val backStackEntry by innerNavController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination?.route?: ""
@@ -95,11 +99,18 @@ fun MainScreen(navController: NavHostController){
             startDestination = "home",
             modifier = Modifier.padding(padding)
         ){
-            composable("home") { HomeScreen(innerNavController) }
-            composable("history") {  HistoryScreen(innerNavController) }
-            composable("guide") { GuideScreen() }
+            composable("home") {
+                HomeScreen(
+                    innerNavController,
+                    userViewModel,
+                    onLogout = {
+                    onLogout()
+                })
+            }
+            composable("history") {  HistoryScreen(innerNavController, userViewModel) }
+            composable("guide") { GuideScreen( onTakePhotoClick = { innerNavController.popBackStack() }) }
             // Pantallas que no tendran bottonBar
-            composable("cameraPreview") { CameraPreviewScreen(innerNavController) }
+            composable("cameraPreview") { CameraPreviewScreen(innerNavController, userViewModel) }
             composable("photoPreview/{uri}/{model_class_id}",
                 arguments = listOf(
                     navArgument("uri") {type = NavType.StringType},

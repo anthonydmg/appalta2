@@ -27,6 +27,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Alignment
@@ -40,19 +42,25 @@ import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import pe.inicteluni.appalta2.data.db.DatabaseManager
 import pe.inicteluni.appalta2.data.models.Diagnostico
+import pe.inicteluni.appalta2.data.models.User
+import pe.inicteluni.appalta2.ui.viewmodels.UserViewModel
 import pe.inicteluni.appalta2.utils.DateUtils
 
 
 @Composable
-fun HistoryScreen(navController : NavController){
+fun HistoryScreen(
+    navController : NavController,
+    userViewModel : UserViewModel){
     val context = LocalContext.current
 
     val dbManager = remember {DatabaseManager(context)}
     var diagnoses = remember { mutableStateListOf<Diagnostico>()}
+    val user by userViewModel.user.collectAsState()
+    val user_id = user?.id?: -1
 
     LaunchedEffect(Unit) {
         diagnoses.clear()
-        diagnoses.addAll(dbManager.getDiagnoses())
+        diagnoses.addAll(dbManager.getDiagnosesByUser(user_id))
     }
 
     val selected = diagnoses.count{ it.seleccionado}
