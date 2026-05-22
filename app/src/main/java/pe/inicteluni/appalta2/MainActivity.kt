@@ -66,15 +66,19 @@ import java.util.Date
 import java.util.Locale
 import coil.compose.AsyncImage
 import pe.inicteluni.appalta2.data.AuthRepository
+import pe.inicteluni.appalta2.data.UserRepository
 import pe.inicteluni.appalta2.data.db.DatabaseManager
 import pe.inicteluni.appalta2.data.db.SharedPrefManager
+import pe.inicteluni.appalta2.data.models.User
 import pe.inicteluni.appalta2.network.RetrofitClient
+import pe.inicteluni.appalta2.ui.screens.ForgotPasswordScreen
 import pe.inicteluni.appalta2.ui.screens.LoginScreen
 import pe.inicteluni.appalta2.ui.screens.MainScreen
 import pe.inicteluni.appalta2.ui.screens.RegisterScreen
 import pe.inicteluni.appalta2.ui.screens.SplashScreen
 import pe.inicteluni.appalta2.ui.viewmodels.AuthViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.SplashViewModel
+import pe.inicteluni.appalta2.ui.viewmodels.UserViewModel
 
 class MainActivity : ComponentActivity() {
 
@@ -98,17 +102,32 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    class UserViewModelFactory(
+        private val repo: UserRepository
+    ): ViewModelProvider.Factory {
+        override fun <T : ViewModel> create( modelClass: Class<T>): T {
+            if (modelClass.isAssignableFrom(UserViewModel::class.java)){
+                @Suppress("UNCHECKED_CAST")
+                return UserViewModel(repo) as T
+            }
+            throw IllegalArgumentException("Unknown ViewModel class")
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val api = RetrofitClient.provideApiService()
         val prefs = SharedPrefManager(this)
         val dbManager = DatabaseManager(this)
         val repo = AuthRepository(api, prefs, dbManager, this)
+        val repoUser = UserRepository(dbManager, prefs)
         val authFactory = AuthVMFactory(repo)
         val splashFactory = SplashVMFactory(repo)
+        val userFactory = UserViewModelFactory(repoUser)
         // Create viewmodels
         val authViewModel = ViewModelProvider(this, authFactory).get(AuthViewModel::class.java)
         val splashViewModel = ViewModelProvider(this, splashFactory).get(SplashViewModel::class.java)
+        val userViewModel = ViewModelProvider(this, userFactory).get(UserViewModel::class.java)
 
         enableEdgeToEdge()
         setContent {
@@ -116,8 +135,9 @@ class MainActivity : ComponentActivity() {
                 Surface(modifier = Modifier.fillMaxSize(),
                     color = Color.White//Color(0xFFE8F9C8)
                 ) {
-                    Text("Hola Mundo")
-                    AppNavigation(authViewModel = authViewModel, splashViewModel = splashViewModel)
+                    AppNavigation(authViewModel = authViewModel,
+                        splashViewModel = splashViewModel,
+                        userViewModel = userViewModel)
                 }
             }
         }
@@ -125,26 +145,37 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun AppNavigation(authViewModel: AuthViewModel, splashViewModel: SplashViewModel){
+fun AppNavigation(authViewModel: AuthViewModel,
+                  splashViewModel: SplashViewModel,
+                  userViewModel: UserViewModel){
     val navController = rememberNavController()
     NavHost(
         navController = navController,
-        startDestination = "login"
+        startDestination = "main"
     ){
         composable("splash") {
-            SplashScreen(navController = navController, splashViewModel = splashViewModel)
+            SplashScreen(
+                navController = navController,
+                splashViewModel = splashViewModel,
+                userViewModel = userViewModel
+            )
         }
 
         composable("login") {
             LoginScreen(
                 authViewModel = authViewModel,
+                userViewModel = userViewModel,
                 onLoginSuccess = {
                     navController.navigate("main"){ popUpTo("login"){ inclusive = true } }
                 },
                 goToRegister = {
+                    authViewModel.resetState()
                     navController.navigate("register")
-                }
-                )
+                },
+                resendEmail = { email -> authViewModel.resendVerification(email)},
+                goToForgotPassword = {
+                    navController.navigate("forgotPassword")
+                })
         }
 
         composable(route = "register") {
@@ -154,13 +185,27 @@ fun AppNavigation(authViewModel: AuthViewModel, splashViewModel: SplashViewModel
                     navController.navigate("main")
                 },
                 goToLogin = {
+                    authViewModel.resetState()
                     navController.navigate("login")
                 }
             )
         }
 
         composable("main") {
-            MainScreen(navController)
+            MainScreen(
+                navController,
+                userViewModel,
+                onLogout = {
+                    authViewModel.logout()
+                    navController.navigate("login")
+                })
+        }
+
+        composable("forgotPassword") {
+            ForgotPasswordScreen(
+                authViewModel = authViewModel,
+                goToLogin = { navController.popBackStack("login", false) }
+            )
         }
     }
 }

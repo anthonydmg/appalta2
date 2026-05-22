@@ -6,7 +6,7 @@ import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
-    private const val BASE_URL = "http://192.168.18.22:8000/" // Cambia por tu IP de desarrollo
+    private const val BASE_URL = "https://appalta2-backend.onrender.com/" // Cambia por tu IP de desarrollo
 
     fun provideRetrofit(): Retrofit {
         val client = OkHttpClient.Builder()

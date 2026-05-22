@@ -6,7 +6,7 @@ import android.content.ContentValues
 import android.content.Intent
 import android.provider.Settings
 import android.net.Uri
-
+import androidx.compose.foundation.Image
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.os.Build
 import android.os.Environment
@@ -54,29 +54,70 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.BlendMode
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import pe.inicteluni.appalta2.R
 import pe.inicteluni.appalta2.data.db.DatabaseManager
 import pe.inicteluni.appalta2.data.models.DiagnoseClass
 import pe.inicteluni.appalta2.ui.theme.GreenPrimary
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.content.ContentResolver
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import pe.inicteluni.appalta2.ml.LeafDamageClassifier
+import pe.inicteluni.appalta2.ml.LeafSegmenter
+import pe.inicteluni.appalta2.ui.components.ScanningOverlay
+import pe.inicteluni.appalta2.ui.viewmodels.UserViewModel
 
 @Composable
-fun CameraPreviewScreen(navController : NavController){
+fun CameraPreviewScreen(
+    navController : NavController,
+    userViewModel: UserViewModel,){
     val context = LocalContext.current
+
+    val classifier: LeafDamageClassifier = remember {
+        LeafDamageClassifier(
+            context = context
+        )
+    }
+
+    val segmenter: LeafSegmenter = remember {
+        LeafSegmenter(
+            context = context
+        )
+    }
+
     val dbManager = remember { DatabaseManager(context) }
     val diagnoses_class = remember { mutableStateListOf<DiagnoseClass>() }
+
+    val user by userViewModel.user.collectAsState()
+
+    val user_id = user?.id ?: -1
     val activity = context as Activity
     val lifecycleOwner = LocalLifecycleOwner.current
     // ImageCapture para la captura de foto
     //var imageCapture by remember { mutableStateOf<ImageCapture?>(null)}
     val imageCapture = remember { ImageCapture.Builder().build() }
+
     // Estado para el efecto de flash a tomar foto
     var flashVisible by remember { mutableStateOf(false) }
+    var isProcessing by remember { mutableStateOf(value = false) }
+    var capturedBitmap by remember { mutableStateOf<Bitmap?>(null)}
+
+    // --- NUEVO: Estado para la máscara de segmentación (el "brillo") ---
+    var segmentationMask by remember { mutableStateOf<Bitmap?>(null) }
+
     val scope = rememberCoroutineScope()
 
     // Permisos segun la version de Andriod
@@ -135,8 +176,99 @@ fun CameraPreviewScreen(navController : NavController){
 
     }
 
-    fun takePhoto(){
+//    fun classifyImage(bitmap: Bitmap): Pair<String, Float> {
+//        val tensorImage = TensorImage.fromBitmap(bitmap)
+////        val results = classifier.classify(tensorImage)
+////
+////        val category = results[0].categories.maxByOrNull { it.score }!!
+////        return Pair(category.label, category.score)
+//        return Pair("Mosca", 0.75f)
+//    }
 
+    fun processAndAnalyzeImage(bitmap: Bitmap, uri: Uri) {
+        // 1. Configurar UI inicial: Mostrar imagen estática y activar "Escaner"
+        capturedBitmap = bitmap
+        segmentationMask = null // Limpiar máscara anterior
+        isProcessing = true
+
+        scope.launch {
+            try {
+                // 2. SEGMENTAR (Operación pesada)
+                // delay(500) // Opcional: Pequeña pausa para que se vea el inicio del escáner
+
+                val segmentedResult = withContext(Dispatchers.Default) {
+                    segmenter.segmentAndCut(bitmap)
+                }
+
+                // 3. VALIDAR SI SE ENCONTRÓ HOJA
+                if (segmentedResult == null) {
+                    isProcessing = false
+                    capturedBitmap = null
+                    Toast.makeText(context, "No se detectó ninguna hoja válida.", Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+
+                // 4. MOSTRAR RESALTADO VERDE (Highlight)
+                segmentationMask = segmentedResult // Esto activa el Image con ColorFilter en la UI
+
+                // Pausa estética para que el usuario vea qué se detectó
+                delay(1500)
+
+                // 5. CLASIFICAR (Usando la imagen recortada)
+                val (predId, predScore) = try {
+                    withContext(Dispatchers.Default) {
+                        classifier.classify(segmentedResult)
+                    }
+                } catch (e: Exception) {
+                    Log.e("TFLite", "Error clasificación: ${e.message}")
+                    Pair(-1, 0.0f)
+                }
+
+                // 6. GUARDAR EN BD
+                val current_date = System.currentTimeMillis()
+                val id_image_db = dbManager.insertImage(
+                    file_path = uri.toString(),
+                    creation_date = current_date
+                )
+
+                if (predId >= 0) {
+                    val found = diagnoses_class.getOrNull(predId)
+                    val id_class = found?.id ?: diagnoses_class.random().id
+                    val id_model_class = found?.idModelClass ?: diagnoses_class.random().idModelClass
+
+                    dbManager.insertDiagnosis(
+                        creation_date = current_date,
+                        id_image = id_image_db,
+                        id_class = id_class,
+                        probability = predScore,
+                        id_user = user_id
+                    )
+
+                    // 7. NAVEGAR
+                    val encodedUri = Uri.encode(uri.toString())
+
+                    // Limpieza de estados antes de irnos
+                    isProcessing = false
+                    capturedBitmap = null
+                    segmentationMask = null
+
+                    navController.navigate("photoPreview/$encodedUri/$id_model_class")
+                } else {
+                    isProcessing = false
+                    Toast.makeText(context, "No se pudo clasificar la enfermedad.", Toast.LENGTH_SHORT).show()
+                }
+
+            } catch (e: Exception) {
+                isProcessing = false
+                capturedBitmap = null
+                segmentationMask = null
+                Log.e("Error", "Error procesando: ${e.message}")
+                Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    fun takePhoto(){
         val contentValues = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, "IMG_${System.currentTimeMillis()}.jpg")
             put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
@@ -166,27 +298,97 @@ fun CameraPreviewScreen(navController : NavController){
                         Toast.makeText(context, "Foto guardada!", Toast.LENGTH_SHORT).show()
                         val encodedUri = Uri.encode(savedUri.toString())
 
-                        val current_date = System.currentTimeMillis()
-                        val id_image_db = dbManager.insertImage(
-                            file_path = savedUri.toString(),
-                            creation_date = current_date)
+                        try {
+                            val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                                val source = ImageDecoder.createSource(resolver, uri)
+                                ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                                    // Si tu modelo necesita un tamaño fijo, puedes escalar aquí:
+                                    // decoder.setTargetSize(MODEL_WIDTH, MODEL_HEIGHT)
+                                    decoder.isMutableRequired = false
+                                }
+                            } else {
+                                // fallback si API < 28 (opcional)
+                                MediaStore.Images.Media.getBitmap(resolver, uri)
+                            }
 
-                        val randomIndex = (0..3).random()
-                        val id_class = diagnoses_class[randomIndex].id
-                        val id_model_class = diagnoses_class[randomIndex].idModelClass
-                        val prob = 0.85f
+                            processAndAnalyzeImage(bitmap, savedUri)
 
-                        dbManager.insertDiagnosis(
-                            creation_date = current_date,
-                            id_image = id_image_db,
-                            id_class = id_class,
-                            probability = prob
+//                            capturedBitmap = bitmap // Guardamos para mostrar en pantalla
+//                            // Clasificar en coroutine (off main thread)
+//                            isProcessing = true
+//
+//                            scope.launch {
+//                                //isProcessing = true
+//
+//                                // 1. Segmentar
+//                                val segmentedBitmap = withContext(Dispatchers.Default) {
+//                                    segmenter.segmentAndCut(bitmap)
+//                                }
+//
+//                                // 2. VALIDAR SI SE ENCONTRÓ ALGO
+//                                if (segmentedBitmap == null){
+//                                    isProcessing = false
+//                                    capturedBitmap = null
+//                                    Toast.makeText(
+//                                        context,
+//                                        "No se detectó ninguna hoja válida. Intenta acercarte más.",
+//                                        Toast.LENGTH_LONG
+//                                    ).show()
+//                                    return@launch
+//                                }
+//                                segmentationMask = segmentedBitmap
+//                                delay(3000)
+//                                // 3. Clasificar (Solo llega aquí si segmentedBitmap NO es null)
+//                                val (predId, predScore) = try {
+//                                    withContext(Dispatchers.Default) {
+//                                        classifier.classify(segmentedBitmap)
+//                                    }
+//                                } catch (e: Exception) {
+//                                    Log.e("TFLite", "Error clasificación: ${e.message}")
+//                                    Pair(-1, 0.0f)
+//                                }
+//
+//                                // guardar en BD (ahora con la predicción real)
+//                                val current_date = System.currentTimeMillis()
+//                                val id_image_db = dbManager.insertImage(
+//                                    file_path = uri.toString(),
+//                                    creation_date = current_date
+//                                )
+//                                // Buscar id de clase en tu tabla: si tu DB tiene mapping por label -> idModelClass
+//                                // Aquí ejemplifico: intento buscar clase por id pred, si no existe uso random
+//                                if (predId >=0) {
+//                                    val found = diagnoses_class[predId] // ajusta propiedad 'name'
+//                                    val id_class = found?.id ?: diagnoses_class.random().id
+//                                    val id_model_class = found?.idModelClass ?: diagnoses_class.random().idModelClass
+//                                    val prob = predScore
+//
+//                                    dbManager.insertDiagnosis(
+//                                        creation_date = current_date,
+//                                        id_image = id_image_db,
+//                                        id_class = id_class,
+//                                        probability = prob,
+//                                        id_user = user_id
+//                                    )
+//
+//                                    // navegar a preview pasando uri y id_model_class
+//                                    val encodedUri = Uri.encode(uri.toString())
+//
+//                                    delay(1000)
+//                                    // Limpieza final
+//                                    isProcessing = false
+//                                    capturedBitmap = null
+//                                    segmentationMask = null
+//                                    navController.navigate("photoPreview/$encodedUri/$id_model_class")
+//                                }
+//                            }
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "Error al procesar imagen: ${e.message}", Toast.LENGTH_SHORT).show()
+                            isProcessing = false
+                        }
 
-                        )
-
-                        navController.navigate("photoPreview/$encodedUri/$id_model_class")
                     }else {
                         Toast.makeText(context, "Error: URI Nula", Toast.LENGTH_SHORT).show()
+                        isProcessing = false
                     }
                     outputStream.close()
                     //dbManager.insertImage()
@@ -200,126 +402,235 @@ fun CameraPreviewScreen(navController : NavController){
 
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize()
-    ) {
+    val galleryLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
 
+            try {
+                val resolver = context.contentResolver
 
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-        ){
-            AndroidView(
-                factory = { ctx ->
-                    val previewView = PreviewView(ctx)
-                    val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
-
-                    cameraProviderFuture.addListener({
-                        val cameraProvider = cameraProviderFuture.get()
-                        val preview = Preview.Builder().build().also {
-                            it.setSurfaceProvider(previewView.surfaceProvider)
-                        }
-                        try {
-                            cameraProvider.unbindAll()
-                            cameraProvider.bindToLifecycle(
-                                lifecycleOwner,
-                                CameraSelector.DEFAULT_BACK_CAMERA,
-                                preview,
-                                imageCapture
-                            )
-                        }catch (e: Exception){
-                            Log.e("Diagnosticar", "Error inicializando cámara", e)
-                        }
-                    }, ContextCompat.getMainExecutor(ctx))
-
-                    previewView
-                },
-                modifier = Modifier
-                    .matchParentSize()
-
-            )
-            if(flashVisible) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(Color.White.copy(alpha = 0.7f))
-                )
+                val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    val source = ImageDecoder.createSource(resolver, uri)
+                    ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                        decoder.isMutableRequired = false  // evita Config.HARDWARE
+                    }
+                } else {
+                    MediaStore.Images.Media.getBitmap(resolver, uri)
+                }
+                processAndAnalyzeImage(bitmap, uri)
+                // Ejecutar clasificación en coroutine
+//                scope.launch {
+//                    val (predId, predScore) = try {
+//                        classifier.classify(bitmap)
+//                    } catch (e: Exception) {
+//                        Log.e("TFLite", "Error clasificando imagen de galería: ${e.message}")
+//                        Pair(-1, 0.0f)
+//                    }
+//
+//                    val currentDate = System.currentTimeMillis()
+//
+//                    // Registrar imagen en base de datos usando su URI real
+//                    val idImage = dbManager.insertImage(
+//                        file_path = uri.toString(),
+//                        creation_date = currentDate
+//                    )
+//
+//                    if (predId >= 0) {
+//                        val found = diagnoses_class[predId]
+//                        val id_class = found?.id ?: diagnoses_class.random().id
+//                        val id_model_class = found?.idModelClass ?: diagnoses_class.random().idModelClass
+//
+//                        dbManager.insertDiagnosis(
+//                            creation_date = currentDate,
+//                            id_image = idImage,
+//                            id_class = id_class,
+//                            probability = predScore,
+//                            id_user = user_id
+//                        )
+//
+//                        val encodedUri = Uri.encode(uri.toString())
+//                        navController.navigate("photoPreview/$encodedUri/$id_model_class")
+//                    }
+//                }
+//
+            } catch (e: Exception) {
+                Toast.makeText(context, "Error al cargar imagen: ${e.message}", Toast.LENGTH_SHORT).show()
             }
-
         }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(40.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ){
-            // Botón para abrir galería
-            IconButton(
-                onClick = {},
-                modifier =
-                    Modifier
-                        .padding(16.dp)
-                        .size(60.dp)
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_gallery),
-                    contentDescription = "Abrir galeria",
-                    modifier = Modifier
-                        .padding(6.dp)
-                )
-            }
-
-            // Botón de captura
+    }
+    Box(modifier = Modifier.fillMaxWidth()){
+        Column(
+            modifier = Modifier.fillMaxSize()
+        ) {
             Box(
                 modifier = Modifier
-                    .size(80.dp)
-                    .border(3.dp, color = Color(0xFF2E7D32), shape = CircleShape)
-                    .background(Color.White, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Button(
-                    onClick = {
-                        flashVisible = true
+                    .weight(1f)
+                    .fillMaxWidth()
+            ){
 
-                        scope.launch {
-                            delay(100)
-                            flashVisible = false
-                        }
+                // CAPA 1: La Cámara en vivo (Siempre está, pero quedará tapada)
+                AndroidView(
+                    factory = { ctx ->
+                        val previewView = PreviewView(ctx)
+                        val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
 
-                        takePhoto()
-                              },
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = GreenPrimary,
-                        contentColor = GreenPrimary
-                    ),
+                        cameraProviderFuture.addListener({
+                            val cameraProvider = cameraProviderFuture.get()
+                            val preview = Preview.Builder().build().also {
+                                it.setSurfaceProvider(previewView.surfaceProvider)
+                            }
+                            try {
+                                cameraProvider.unbindAll()
+                                cameraProvider.bindToLifecycle(
+                                    lifecycleOwner,
+                                    CameraSelector.DEFAULT_BACK_CAMERA,
+                                    preview,
+                                    imageCapture
+                                )
+                            }catch (e: Exception){
+                                Log.e("Diagnosticar", "Error inicializando cámara", e)
+                            }
+                        }, ContextCompat.getMainExecutor(ctx))
+
+                        previewView
+                    },
                     modifier = Modifier
-                        .size(70.dp)
-                ) { }
+                        .matchParentSize()
 
-            }
-
-            IconButton(
-                onClick = {},
-                modifier =
-                    Modifier
-                        .padding(16.dp)
-                        .size(60.dp)
-                        .alpha(0f),
-                enabled = false
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_gallery),
-                    contentDescription = "Abrir galeria",
-                    modifier = Modifier
-                        .padding(6.dp)
                 )
+                // CAPA 2: La Imagen Congelada
+
+                if (isProcessing && capturedBitmap != null) {
+                    Image(
+                        bitmap = capturedBitmap!!.asImageBitmap(),
+                        contentDescription = "Foto capturada",
+                        contentScale = ContentScale.Crop, // Importante para llenar pantalla
+                        modifier = Modifier.matchParentSize()
+                    )
+                }
+
+                // CAPA 3: MÁSCARA DE RESALTADO (Highlight) ---
+
+                if (isProcessing && segmentationMask != null) {
+                    Image(
+                        bitmap = segmentationMask!!.asImageBitmap(),
+                        contentDescription = "Mask Highlight",
+                        contentScale = ContentScale.FillBounds, // Debe coincidir con la Capa 2
+                        modifier = Modifier
+                            .matchParentSize()
+                            .alpha(0.7f), // Un poco de transparencia general
+                        // TINTADO VERDE: Pinta los pixeles no transparentes (la hoja) de verde
+                        colorFilter = ColorFilter.tint(
+                            color = Color(0xFF00E676), // Un verde neón brillante
+                            blendMode = BlendMode.SrcIn // Reemplaza el color de la hoja por verde
+                        )
+                    )
+                }
+
+                if(flashVisible) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(Color.White.copy(alpha = 0.7f))
+                    )
+                }
+
             }
 
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(40.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ){
+                // Botón para abrir galería
+                IconButton(
+                    onClick = {galleryLauncher.launch("image/*")},
+                    modifier =
+                        Modifier
+                            .padding(16.dp)
+                            .size(60.dp),
+                    enabled = !isProcessing // Bloquear si procesa
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_gallery),
+                        contentDescription = "Abrir galeria",
+                        modifier = Modifier
+                            .padding(6.dp)
+                    )
+                }
 
+                // Botón de captura
+                Box(
+                    modifier = Modifier
+                        .size(80.dp)
+                        .border(3.dp, color = Color(0xFF2E7D32), shape = CircleShape)
+                        .background(Color.White, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Button(
+                        onClick = {
+                            flashVisible = true
+
+                            scope.launch {
+                                delay(100)
+                                flashVisible = false
+                            }
+
+                            takePhoto()
+                                  },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = GreenPrimary,
+                            contentColor = GreenPrimary
+                        ),
+                        modifier = Modifier
+                            .size(70.dp),
+                        enabled = !isProcessing
+                    ) { }
+
+                }
+
+                IconButton(
+                    onClick = {},
+                    modifier =
+                        Modifier
+                            .padding(16.dp)
+                            .size(60.dp)
+                            .alpha(0f),
+                    enabled = false
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_gallery),
+                        contentDescription = "Abrir galeria",
+                        modifier = Modifier
+                            .padding(6.dp)
+                    )
+                }
+
+
+            }
+        }
+        // 2. OVERLAY DE ESCANEO (Se muestra encima de todo cuando isProcessing es true)
+        // CAPA 4: Escáner (Overlay Animation)
+        ScanningOverlay(isVisible = isProcessing && segmentationMask == null)
+    }
+}
+
+
+
+
+fun loadBitmapCompat(resolver: ContentResolver, uri: Uri): Bitmap {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        // API 28+
+        val source = ImageDecoder.createSource(resolver, uri)
+        ImageDecoder.decodeBitmap(source)
+    } else {
+        // API 24–27 (tu caso)
+        resolver.openInputStream(uri).use { input ->
+            BitmapFactory.decodeStream(input)
         }
     }
 }

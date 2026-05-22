@@ -22,9 +22,20 @@ data class RegisterRequest(
 data class RefreshRequest(
     val refresh_token: String)
 
+data class UserInfo(
+    val firstname: String,
+    val father_lastname: String,
+    val mother_lastname: String,
+    val email: String
+)
 data class TokenResponse(
     val access_token: String,
-    val refresh_token: String
+    val refresh_token: String,
+    val user_info: UserInfo
+)
+
+data class ResendVerificationRequest(
+    val email: String
 )
 
 interface ApiService {
@@ -37,4 +48,9 @@ interface ApiService {
     @POST("/api/refresh")
     suspend fun refresh(@Body request: String): Response<TokenResponse>
 
+    @POST("/api/resend-verification")
+    suspend fun resendVerification(@Body request: ResendVerificationRequest): Response<Unit>
+
+    @POST("/api/password/forgot")
+    suspend fun forgotPassword(@Body request: Map<String, String>): Response<Unit>
 }

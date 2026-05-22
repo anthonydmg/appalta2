@@ -370,7 +370,7 @@ fun RegisterScreen(
     if (showDialog) {
         SuccessDialog(
             title = "Registro Exitoso",
-            message = "Tu cuenta ha sido creada correctamente.",
+            message = "Revisa tu correo para verificar tu cuentas antes de iniciar sesión.",
             onDismiss = {
                 goToLogin()
             }

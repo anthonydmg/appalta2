@@ -61,7 +61,8 @@ class DatabaseManager(context: Context){
     fun insertDiagnosis(creation_date: Long,
                         id_class: Long,
                         probability: Float,
-                        id_image: Long
+                        id_image: Long,
+                        id_user: Long
     ): Long{
         val db = dbHelper.writableDatabase
         val values = ContentValues().apply {
@@ -69,6 +70,7 @@ class DatabaseManager(context: Context){
             put("id_clase", id_class)
             put("probabilidad", probability)
             put("id_imagen", id_image)
+            put("id_user", id_user)
         }
 
         val result = db.insert("diagnostico", null, values)
@@ -113,6 +115,44 @@ class DatabaseManager(context: Context){
         return list_diagnose
     }
 
+    fun getDiagnosesByUser(user_id: Long): List<Diagnostico> {
+        val list_diagnose = mutableListOf<Diagnostico>()
+        val db = dbHelper.readableDatabase
+        val query = """
+            SELECT d.id_diagnostico, 
+                   d.fecha_creacion, 
+                   d.probabilidad,
+                   c.nombre AS clase,
+                   c.descripcion AS descripcion,
+                   i.ruta_archivo AS ruta_imagen,
+                   c.id_clase_modelo AS id_clase_modelo
+            FROM diagnostico d
+            INNER JOIN clase_diagnostico c ON d.id_clase = c.id_clase
+            INNER JOIN imagen i ON d.id_imagen = i.id_imagen
+            WHERE d.id_user = ?
+            ORDER BY d.fecha_creacion DESC
+        """.trimIndent()
+
+        val cursor = db.rawQuery(query, arrayOf(user_id.toString()))
+
+        if (cursor.moveToFirst()){
+            do {
+                val diagnostico = Diagnostico(
+                    id = cursor.getInt(cursor.getColumnIndexOrThrow("id_diagnostico")),
+                    creation_date = cursor.getLong(cursor.getColumnIndexOrThrow("fecha_creacion")),
+                    title = cursor.getString(cursor.getColumnIndexOrThrow("clase")),
+                    image_path = cursor.getString(cursor.getColumnIndexOrThrow("ruta_imagen")),
+                    id_model_class = cursor.getInt(cursor.getColumnIndexOrThrow("id_clase_modelo")),
+                    description = cursor.getString(cursor.getColumnIndexOrThrow("descripcion"))
+                )
+                list_diagnose.add(diagnostico)
+            } while (cursor.moveToNext())
+        }
+        cursor.close()
+        db.close()
+        return list_diagnose
+    }
+
     fun getAllDiagnoseClass(): List<DiagnoseClass> {
         val db = dbHelper.readableDatabase
         val list = mutableListOf<DiagnoseClass>()
@@ -138,7 +178,7 @@ class DatabaseManager(context: Context){
         val values = ContentValues().apply {
             put("email", email)
             put("password_hash", password_hash)
-            put("fisrtname", fisrtname)
+            put("firstname", fisrtname)
             put("father_lastname", father_lastname)
             put("mother_lastname", mother_lastname)
         }
@@ -146,15 +186,62 @@ class DatabaseManager(context: Context){
         return db.insert("users", null, values) != -1L
     }
 
+    fun updateUserData(
+        email: String,                 // se usa solo para identificar al usuario
+        firstname: String? = null,
+        fatherLastname: String? = null,
+        motherLastname: String? = null
+    ): Boolean {
+
+        val db = dbHelper.writableDatabase
+        val values = ContentValues()
+
+        firstname?.let { values.put("firstname", it) }
+        fatherLastname?.let { values.put("father_lastname", it) }
+        motherLastname?.let { values.put("mother_lastname", it) }
+
+        // si no hay nada que actualizar
+        if (values.size() == 0) return false
+
+        val rows = db.update(
+            "users",
+            values,
+            "email = ?",
+            arrayOf(email)
+        )
+
+        return rows > 0
+    }
+
+    fun updateUserPassword(
+        email: String,
+        newPasswordHash: String
+    ): Boolean {
+
+        val db = dbHelper.writableDatabase
+        val values = ContentValues().apply {
+            put("password_hash", newPasswordHash)
+        }
+
+        val rows = db.update(
+            "users",
+            values,
+            "email = ?",
+            arrayOf(email)
+        )
+
+        return rows > 0
+    }
+
     fun getUser(email: String): User? {
         val db = dbHelper.readableDatabase
         val cursor = db.rawQuery("SELECT * FROM users WHERE email=?", arrayOf(email))
         return if (cursor.moveToFirst()) {
             val user = User(
-                id = cursor.getInt(cursor.getColumnIndexOrThrow("id")),
+                id = cursor.getLong(cursor.getColumnIndexOrThrow("id")),
                 email = cursor.getString(cursor.getColumnIndexOrThrow("email")),
                 password_hash = cursor.getString(cursor.getColumnIndexOrThrow("password_hash")),
-                first_name = cursor.getString(cursor.getColumnIndexOrThrow("first_name")),
+                firstname = cursor.getString(cursor.getColumnIndexOrThrow("firstname")),
                 father_lastname = cursor.getString(cursor.getColumnIndexOrThrow("father_lastname")),
                 mother_lastname = cursor.getString(cursor.getColumnIndexOrThrow("mother_lastname"))
             )
@@ -168,10 +255,10 @@ class DatabaseManager(context: Context){
         val cursor = db.rawQuery("SELECT * FROM users WHERE email=? AND password_hash=?", arrayOf(email, passwordHash))
         return if (cursor.moveToFirst()) {
             val user = User(
-                id = cursor.getInt(cursor.getColumnIndexOrThrow("id")),
+                id = cursor.getLong(cursor.getColumnIndexOrThrow("id")),
                 email = cursor.getString(cursor.getColumnIndexOrThrow("email")),
                 password_hash = cursor.getString(cursor.getColumnIndexOrThrow("password_hash")),
-                first_name = cursor.getString(cursor.getColumnIndexOrThrow("first_name")),
+                firstname = cursor.getString(cursor.getColumnIndexOrThrow("firstname")),
                 father_lastname = cursor.getString(cursor.getColumnIndexOrThrow("father_lastname")),
                 mother_lastname = cursor.getString(cursor.getColumnIndexOrThrow("mother_lastname"))
             )

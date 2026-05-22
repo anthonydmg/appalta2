@@ -58,7 +58,7 @@ fun PhotoPreviewScreen(uri: String, model_class_id: Int, navController: NavContr
     val index_id = diagnoses_class.indexOfFirst {it.idModelClass == model_class_id}
     //Toast.makeText(context, "preview index_id=$index_id", Toast.LENGTH_SHORT).show()
     val diagnose_cls = diagnoses_class.getOrNull(index_id)
-        Column(
+    Column(
             modifier = Modifier
                 .fillMaxSize()
                 //.padding(padding)

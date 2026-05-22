@@ -20,10 +20,12 @@ class AppDatabase(context: Context):
         )
 
         // Insertar registros por defecto en la tabla Clase
-        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, descripcion) VALUES (0,'Hoja Saludable', 'La hoja de palta se encuentra en buen estado, libre de plagas y enfermedades.')")
-        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, descripcion) VALUES (1,'Hoja con plaga de Arañita Roja', 'La hoja de palta presenta signos de daño por plaga de Arañita Roja')")
-        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, descripcion) VALUES (2,'Hoja con plaga de Mosca Blanca', 'La hoja de palta presenta rastros de daño por plaga de Mosca Blanca')")
-        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, descripcion) VALUES (3,'Hoja con plaga de Queresas', 'La hoja de palta presenta plagas de Queresas')")
+        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, descripcion) VALUES (0,'Hoja con plaga de Arañita Roja', 'El haz de la hoja de palta presenta signos de daño por plaga de Arañita Roja')")
+        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, descripcion) VALUES (1,'Hoja con plaga de Mosca Blanca', 'El haz de la hoja de palta presenta rastros de daño por plaga de Mosca Blanca')")
+        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, descripcion) VALUES (2,'Hoja con plaga de Mosca Blanca', 'El envés de la hoja de palta presenta rastros de daño por plaga de Mosca Blanca')")
+        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, descripcion) VALUES (3,'Hoja con plaga de Queresas', 'El envés de la hoja de palta presenta plagas de Queresas')")
+        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, descripcion) VALUES (4,'Hoja Saludable', 'El envés de la hoja de palta se encuentra en buen estado, libre de plagas y enfermedades.')")
+        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, descripcion) VALUES (5,'Hoja Saludable', 'El haz de la hoja de palta se encuentra en buen estado, libre de plagas y enfermedades.')")
 
         // Tabla Imagen
         db.execSQL(
@@ -32,22 +34,6 @@ class AppDatabase(context: Context):
                         id_imagen INTEGER PRIMARY KEY AUTOINCREMENT,
                         ruta_archivo TEXT NOT NULL,
                         fecha_creacion INTEGER NOT NULL
-                    )
-                """.trimIndent()
-        )
-
-        // Tabla Diagnostico
-        db.execSQL(
-            """
-                    CREATE TABLE diagnostico (
-                        id_diagnostico INTEGER PRIMARY KEY AUTOINCREMENT,
-                        fecha_creacion INTEGER NOT NULL,
-                        descripcion TEXT,
-                        id_clase INTEGER NOT NULL,
-                        probabilidad REAL NOT NULL,
-                        id_imagen INTEGER NOT NULL,
-                        FOREIGN KEY(id_clase) REFERENCES clase_diagnostico(id_clase),
-                        FOREIGN KEY(id_imagen) REFERENCES imagen(id_imagen) ON DELETE CASCADE
                     )
                 """.trimIndent()
         )
@@ -65,6 +51,24 @@ class AppDatabase(context: Context):
                 )
             """.trimIndent()
         )
+        // Tabla Diagnostico
+        db.execSQL(
+            """
+                    CREATE TABLE diagnostico (
+                        id_diagnostico INTEGER PRIMARY KEY AUTOINCREMENT,
+                        fecha_creacion INTEGER NOT NULL,
+                        descripcion TEXT,
+                        id_clase INTEGER NOT NULL,
+                        probabilidad REAL NOT NULL,
+                        id_imagen INTEGER NOT NULL,
+                        id_user INTEGER NOT NULL,
+                        FOREIGN KEY (id_user) REFERENCES users(id),
+                        FOREIGN KEY(id_clase) REFERENCES clase_diagnostico(id_clase),
+                        FOREIGN KEY(id_imagen) REFERENCES imagen(id_imagen) ON DELETE CASCADE
+                    )
+                """.trimIndent()
+        )
+
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -83,7 +87,7 @@ class AppDatabase(context: Context):
 
     companion object {
         const val DATABASE_NAME = "app_database.db"
-        const val DATABASE_VERSION = 2
+        const val DATABASE_VERSION = 12
 
     }
 }
