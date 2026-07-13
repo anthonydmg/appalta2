@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import com.google.ai.edge.litert.Accelerator
 import com.google.ai.edge.litert.CompiledModel
-import pe.inicteluni.appalta2.ml.LeafDamageClassifier // Opcional si están en el mismo paquete
 
 class LeafSegmenter(
     context: Context,

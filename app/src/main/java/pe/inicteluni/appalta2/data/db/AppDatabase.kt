@@ -47,8 +47,31 @@ class AppDatabase(context: Context):
                     firstname TEXT,
                     father_lastname TEXT,
                     mother_lastname TEXT,
-                    device_id TEXT
+                    device_id TEXT,
+                    is_verified BOOLEAN DEFAULT 0
                 )
+            """.trimIndent()
+        )
+
+        db.execSQL(
+            """
+            INSERT INTO users (
+                email,
+                password_hash,
+                firstname,
+                father_lastname,
+                mother_lastname,
+                device_id,
+                is_verified
+            ) VALUES (
+                'admin@paltas2.com',
+                'a04c046c6507674533c00002a6ed6491f5ae7dddff83b30a68ee7c2fe9f88890',
+                'admin',
+                '',
+                '',
+                NULL,
+                1
+            )
             """.trimIndent()
         )
         // Tabla Diagnostico

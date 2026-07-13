@@ -2,11 +2,8 @@ package pe.inicteluni.appalta2.ml
 
 import android.content.Context
 import android.graphics.Bitmap
-import androidx.core.graphics.get
 import com.google.ai.edge.litert.Accelerator
 import com.google.ai.edge.litert.CompiledModel
-import com.google.ai.edge.litert.TensorBuffer
-import java.nio.ByteBuffer
 
 class LeafDamageClassifier(
     context: Context,

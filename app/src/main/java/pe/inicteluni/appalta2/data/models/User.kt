@@ -6,5 +6,6 @@ data class User(
     val password_hash: String,
     val firstname: String,
     val father_lastname: String,
-    val mother_lastname: String
+    val mother_lastname: String,
+    val is_verified: Boolean = false
 )
