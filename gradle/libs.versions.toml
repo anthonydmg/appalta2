@@ -18,6 +18,7 @@ nav_version = "2.9.3"
 retrofit2 = "2.9.0"
 coroutines = "1.8.1"
 tf_lite_task = "0.4.4"
+maplibre = "12.3.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -48,7 +49,7 @@ androidx-navigation-navigation-compose = { module = "androidx.navigation:navigat
 androidx-material2 = { group = "androidx.compose.material", name = "material" }
 retrofit2-retrofit =  { module = "com.squareup.retrofit2:retrofit", version.ref = "retrofit2"}
 retrofit2-gson =  { module = "com.squareup.retrofit2:converter-gson", version.ref = "retrofit2"}
-
+maplibre-android = { module = "org.maplibre.gl:android-sdk", version.ref = "maplibre" }
 io-coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil" }
 tflite-task-vision = { module = "org.tensorflow:tensorflow-lite-task-vision",  version.ref = "tf_lite_task"}
 litert = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }

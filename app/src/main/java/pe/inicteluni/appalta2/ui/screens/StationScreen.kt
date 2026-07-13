@@ -1,0 +1,236 @@
+package pe.inicteluni.appalta2.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.rounded.AccountBox
+import androidx.compose.material.icons.rounded.AccountCircle
+
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import pe.inicteluni.appalta2.R
+
+// --- 1. Definición de Colores ---
+val PrimaryGreen = Color(0xFF00643C)
+val ActiveGreen = Color(0xFF008954)
+val OfflineRed = Color(0xFFC62828)
+val BackgroundGray = Color(0xFFF7F8F9)
+val CardBorderGray = Color(0xFFE0E0E0)
+val TextGray = Color(0xFF5F6368)
+val LightIconBackground = Color(0xFFF0F4F1)
+val BadgeBackground = Color(0xFFE8ECEF)
+
+// --- 2. Modelo de Datos ---
+data class StationData(
+    val name: String,
+    val id: String,
+    val latitude: String,
+    val longitude: String,
+    val isOnline: Boolean,
+    val lastUpdate: String
+)
+
+// --- 3. Pantalla Principal ---
+@Composable
+fun StationSelectionScreen(modifier: Modifier = Modifier,
+                           onStationClick: (StationData) -> Unit,
+                           ) {
+    // Datos extraídos de tu imagen
+    val stations = listOf(
+        StationData(
+            name = "Estación Norte – Lote 1",
+            id = "ET-N01",
+            latitude = "-34.6037",
+            longitude = "-58.3816",
+            isOnline = true,
+            lastUpdate = "Últimos datos: hace 2 min"
+        ),
+        StationData(
+            name = "Estación Sur – Lote 2",
+            id = "ET-N02",
+            latitude = "-34.6037",
+            longitude = "-58.3816",
+            isOnline = true,
+            lastUpdate = "Últimos datos: hace 5 min"
+        ),
+        StationData(
+            name = "Estación Experimental",
+            id = "ET-N03",
+            latitude = "-34.6150",
+            longitude = "-58.4333",
+            isOnline = false,
+            lastUpdate = "Últimos datos: hace 3 horas"
+        )
+    )
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(BackgroundGray)
+            .padding(horizontal = 20.dp)
+    ) {
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Título principal
+        Text(
+            text = "Seleccionar Estación",
+            color = PrimaryGreen,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Subtítulo
+        Text(
+            text = "Seleccione una estación agrometeorológica para conectarse y monitorear los datos en tiempo real.",
+            color = TextGray,
+            fontSize = 14.sp,
+            lineHeight = 20.sp
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Lista de tarjetas
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(bottom = 24.dp)
+        ) {
+            items(stations) { station ->
+                StationCard(
+                    station = station,
+                    onClick = {onStationClick(station)})
+            }
+        }
+    }
+}
+
+// --- 4. Componente de la Tarjeta ---
+@Composable
+fun StationCard(station: StationData, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                enabled = station.isOnline,
+                onClick = onClick
+            ),
+        shape = RoundedCornerShape(12.dp),
+        color = Color.White,
+        shadowElevation = 0.dp,
+        // Borde sutil gris claro como en la imagen
+        border = androidx.compose.foundation.BorderStroke(1.dp, CardBorderGray)
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Icono Circular Izquierdo
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(if (station.isOnline) LightIconBackground else BackgroundGray),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(if (station.isOnline) R.drawable.estacion_wifi else R.drawable.estacion_wifi_off),
+                    //imageVector = if (station.isOnline) Icons.Rounded.AccountBox else Icons.Rounded.AccountCircle,
+                    contentDescription = null,
+                    tint = if (station.isOnline) PrimaryGreen else TextGray,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            // Contenido de la Tarjeta
+            Column(modifier = Modifier.weight(1f)) {
+                // Nombre de la Estación
+                Text(
+                    text = station.name,
+                    color = Color.Black,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // Etiqueta de ID
+                Box(
+                    modifier = Modifier
+                        .background(BadgeBackground, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = "ID: ${station.id}",
+                        color = TextGray,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                // Coordenadas
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Outlined.LocationOn,
+                        contentDescription = "Location",
+                        tint = TextGray,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "Lat: ${station.latitude}, Lng: ${station.longitude}",
+                        color = TextGray,
+                        fontSize = 13.sp
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                // Estado (Operativo / Fuera de Línea)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(if (station.isOnline) ActiveGreen else OfflineRed)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (station.isOnline) "Operativo" else "Fuera de Línea",
+                        color = if (station.isOnline) PrimaryGreen else OfflineRed,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // Última actualización
+                Text(
+                    text = station.lastUpdate,
+                    color = TextGray,
+                    fontSize = 12.sp
+                )
+            }
+        }
+    }
+}

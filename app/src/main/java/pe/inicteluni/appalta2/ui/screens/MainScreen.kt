@@ -72,15 +72,15 @@ fun MainScreen(
                     )
 
                     NavigationBarItem(
-                        selected = currentDestination == "history",
-                        onClick = { innerNavController.navigate("history")},
+                        selected = currentDestination == "station",
+                        onClick = { innerNavController.navigate("station")},
                         icon = { Icon(
-                            painter = painterResource(R.drawable.ic_history),
+                            painter = painterResource(R.drawable.estacion_wifi),
                             contentDescription = "Historial",
                             modifier = Modifier.size(24.dp)
                         )
                         },
-                        label = { Text("Historial") },
+                        label = { Text("Estacion") },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = Color(0xFF1A793F),
                             unselectedIconColor = Color.Gray,
@@ -93,39 +93,49 @@ fun MainScreen(
             }
         }
     ) { padding ->
+           NavHost(
+                navController = innerNavController,
+                startDestination = "home",
+                modifier = Modifier.padding(padding)
+           ){
+                composable("home") {
+                    HomeScreen(
+                        innerNavController,
+                        userViewModel,
+                        onLogout = {
+                        onLogout()
+                    })
+                }
 
-       NavHost(
-            navController = innerNavController,
-            startDestination = "home",
-            modifier = Modifier.padding(padding)
-        ){
-            composable("home") {
-                HomeScreen(
-                    innerNavController,
-                    userViewModel,
-                    onLogout = {
-                    onLogout()
-                })
-            }
-            composable("history") {  HistoryScreen(innerNavController, userViewModel) }
-            composable("guide") { GuideScreen( onTakePhotoClick = { innerNavController.popBackStack() }) }
-            // Pantallas que no tendran bottonBar
-            composable("cameraPreview") { CameraPreviewScreen(innerNavController, userViewModel) }
-            composable("photoPreview/{uri}/{model_class_id}",
-                arguments = listOf(
-                    navArgument("uri") {type = NavType.StringType},
-                    navArgument("model_class_id"){type = NavType.IntType}
-                )
-            ) { backStackEntry ->
-                val encodedUri = backStackEntry.arguments?.getString("uri")?: ""
-                val decodedUri = Uri.decode(encodedUri)
-                val model_class_id = backStackEntry.arguments?.getInt("model_class_id")?: 0
+                composable("station") { StationSelectionScreen(
+                    onStationClick = { station -> innerNavController.navigate("station-detail")
+                    }
+                ) }
 
-                PhotoPreviewScreen(uri = decodedUri,
-                    model_class_id = model_class_id,
-                    navController = innerNavController)
+                composable("station-detail") {
+                    StationDetailScreen(
+                        onBackClick = { innerNavController.popBackStack() }
+                    )
+                }
+                composable("history") {  HistoryScreen(innerNavController, userViewModel) }
+                composable("guide") { GuideScreen( onTakePhotoClick = { innerNavController.popBackStack() }) }
+                // Pantallas que no tendran bottonBar
+                composable("cameraPreview") { CameraPreviewScreen(innerNavController, userViewModel) }
+                composable("photoPreview/{uri}/{model_class_id}",
+                    arguments = listOf(
+                        navArgument("uri") {type = NavType.StringType},
+                        navArgument("model_class_id"){type = NavType.IntType}
+                    )
+                ) { backStackEntry ->
+                    val encodedUri = backStackEntry.arguments?.getString("uri")?: ""
+                    val decodedUri = Uri.decode(encodedUri)
+                    val model_class_id = backStackEntry.arguments?.getInt("model_class_id")?: 0
+
+                    PhotoPreviewScreen(uri = decodedUri,
+                        model_class_id = model_class_id,
+                        navController = innerNavController)
+                }
             }
-        }
     }
 
 }

@@ -33,6 +33,7 @@ android {
     }
     kotlinOptions {
         jvmTarget = "11"
+
     }
     buildFeatures {
         compose = true
@@ -69,6 +70,7 @@ dependencies {
     implementation(libs.litert)
     implementation(libs.retrofit2.retrofit)
     implementation(libs.retrofit2.gson)
+    implementation(libs.maplibre.android)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

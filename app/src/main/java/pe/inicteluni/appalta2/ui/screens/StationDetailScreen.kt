@@ -1,0 +1,542 @@
+package pe.inicteluni.appalta2.ui.screens
+
+import android.os.Bundle
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.MapLibreMap
+// --- 1. Paleta de Colores ---
+
+val LiveGreen = Color(0xFF4CAF50)
+
+// Colores específicos para las tarjetas de condiciones
+val TempBg = Color(0xFFFFF3E0)
+val TempIconBg = Color(0xFFFFCC80)
+val TempIconTint = Color(0xFFE65100)
+
+val HumBg = Color(0xFFE3F2FD)
+val HumIconBg = Color(0xFF90CAF9)
+val HumIconTint = Color(0xFF0D47A1)
+
+val PhBg = Color(0xFFE8F5E9)
+val PhIconBg = Color(0xFFA5D6A7)
+val PhIconTint = Color(0xFF1B5E20)
+
+val SoilTempBg = Color(0xFFFFEBEE)
+val SoilTempIconBg = Color(0xFFEF9A9A)
+val SoilTempIconTint = Color(0xFFC62828)
+
+val PressureBg = Color(0xFFF3E5F5)
+val PressureIconBg = Color(0xFFCE93D8)
+val PressureIconTint = Color(0xFF6A1B9A)
+
+val SoilHumBg = Color(0xFFFFFDE7)
+val SoilHumIconBg = Color(0xFFFFF59D)
+val SoilHumIconTint = Color(0xFF827717)
+
+@Composable
+fun StationDetailScreen(onBackClick: () -> Unit) {
+    Scaffold(
+        containerColor = BackgroundGray,
+        topBar = {
+            CustomTopBar(onBackClick = onBackClick)
+        }
+    ) { paddingValues ->
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal =20.dp)
+        ) {
+            Spacer(modifier = Modifier.height(16.dp))
+            MapSectionCard()
+            Spacer(modifier = Modifier.height(24.dp))
+            // Título "Condiciones Actuales" y botón actualizar
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Condiciones Actuales",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.Black
+                )
+                Icon(
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = "Actualizar",
+                    tint = TextGray,
+                    modifier = Modifier.clickable { /* Acción de refresco */ }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Cuadrícula de Condiciones (usando Rows para evitar scroll anidado)
+            ConditionsGrid()
+
+            Spacer(modifier = Modifier.height(32.dp))
+        }
+
+
+    }
+
+}
+
+@Composable
+fun MapSectionCard(){
+    val context = LocalContext.current
+    val stationLocation = LatLng(-12.083875783928, -76.99706580385)
+    var mapLibreMap by remember { mutableStateOf<MapLibreMap?>(null) }
+
+//    LaunchedEffect(Unit) {
+//        MapLibre.getInstance(context)
+//    }
+    val mapView =  rememberMapViewWithLifecycle()
+
+    //Estilo JSON de ArcGIS (Idéntico, el motor sigue siendo el mismo)
+    val arcGisStyleJson = """
+        {
+          "version": 8,
+          "sources": {
+            "arcgis-satellite": {
+              "type": "raster",
+              "tiles": [
+                "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+              ],
+              "tileSize": 256
+            }
+          },
+          "layers": [
+            {
+              "id": "satellite-layer",
+              "type": "raster",
+              "source": "arcgis-satellite"
+            }
+          ]
+        }
+    """.trimIndent()
+
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        border = androidx.compose.foundation.BorderStroke(1.dp, CardBorderGray)
+    ){
+        Column {
+            Row(
+                modifier = Modifier.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ){
+                Column(modifier = Modifier.weight(1f)){
+                    Text(text = "Estacion Note - Lote 1",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.Black
+                    )
+                    Text(
+                        text = "Lat: -34.6037, Lng: -58.3816",
+                        fontSize = 12.sp,
+                        color = TextGray
+                    )
+                }
+                // Badge de Batería
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .border(1.dp, CardBorderGray, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AccountBox,
+                        contentDescription = "Batería",
+                        tint = PrimaryGreen,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "92%",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PrimaryGreen
+                    )
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Icon(
+                        imageVector = Icons.Outlined.LocationOn,
+                        contentDescription = "Ubicación",
+                        tint = PrimaryGreen,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+                    .clip(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))
+                    .background(Color(0xFFF4F7F5))
+            ){
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = {
+                        mapView.apply {
+                            getMapAsync { map ->
+                                mapLibreMap = map  // Guardamos la referencia para los botones de zoom
+                                map.setStyle(arcGisStyleJson){ style ->
+                                    map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
+                                        .target(stationLocation)
+                                        .zoom(12.5)
+                                        .build()
+                                }
+
+                                // Ocultar el logo de MapLibre si interfiere con tu diseño
+                                map.uiSettings.isLogoEnabled = false
+                                map.uiSettings.isAttributionEnabled = false
+                                map.uiSettings.isCompassEnabled = false
+                            }
+                        }
+                    }
+                )
+
+                // Controles de Zoom Flotantes
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(12.dp)
+                        .wrapContentWidth()
+                        .background(Color.White, RoundedCornerShape(6.dp))
+                        .border(1.dp, CardBorderGray, RoundedCornerShape(6.dp)),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = "Acercar",
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clickable {
+                                // Llamamos al motor clásico para hacer zoom in de forma animada
+                                mapLibreMap?.animateCamera(CameraUpdateFactory.zoomIn())
+                            }
+                            .padding(6.dp),
+                        tint = Color.Black
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.width(32.dp),
+                        color = CardBorderGray,
+                        thickness = 1.dp
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.Clear,
+                        contentDescription = "Alejar",
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clickable {
+                                // Llamamos al motor clásico para hacer zoom out de forma animada
+                                mapLibreMap?.animateCamera(CameraUpdateFactory.zoomOut())
+                            }
+                            .padding(6.dp),
+                        tint = Color.Black
+                    )
+                }
+
+//                Canvas(modifier = Modifier.fillMaxSize()) {
+//                    val dotRadius = 2f
+//                    val spacing = 50f
+//                    for (x in 0..size.width.toInt() step spacing.toInt()) {
+//                        for (y in 0..size.height.toInt() step spacing.toInt()) {
+//                            drawCircle(
+//                                color = Color.LightGray.copy(alpha = 0.5f),
+//                                radius = dotRadius,
+//                                center = Offset(x.toFloat(), y.toFloat())
+//                            )
+//                        }
+//                    }
+//
+//                    drawCircle(
+//                        color = PrimaryGreen.copy(alpha = 0.15f),
+//                        radius = 60f,
+//                        center = center
+//                    )
+//                    drawCircle(
+//                        color = PrimaryGreen,
+//                        radius = 16f,
+//                        center = center
+//                    )
+//                }
+//
+//                //Botones de Zoom (+ / -)
+//                Column(
+//                    modifier = Modifier
+//                        .align(Alignment.BottomEnd)
+//                        .padding(12.dp)
+//                        .background(Color.White, RoundedCornerShape(6.dp))
+//                        .border(1.dp, CardBorderGray, RoundedCornerShape(6.dp))
+//                ) {
+//                    Icon(
+//                        imageVector = Icons.Rounded.Add,
+//                        contentDescription = "Acercar",
+//                        modifier = Modifier
+//                            .size(32.dp)
+//                            .clickable { }
+//                            .padding(6.dp),
+//                        tint = Color.Black
+//                    )
+//                    HorizontalDivider(
+//                        modifier = Modifier.width(32.dp),
+//                        color = CardBorderGray,
+//                        thickness = 1.dp
+//                    )
+//                    Icon(
+//                        imageVector = Icons.Rounded.Clear,
+//                        contentDescription = "Alejar",
+//                        modifier = Modifier
+//                            .size(32.dp)
+//                            .clickable { }
+//                            .padding(6.dp),
+//                        tint = Color.Black
+//                    )
+//                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+
+            }
+
+        }
+    }
+}
+
+
+
+@Composable
+fun CustomTopBar(onBackClick: () -> Unit) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color.White)
+                .padding(horizontal =  16.dp, vertical = 16.dp),
+            //verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = "Volver",
+                tint = PrimaryGreen,
+                modifier = Modifier
+                    .size(28.dp)
+                    .clickable { onBackClick() }
+            )
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            Text(
+                text = "Estacion\nAgrometeorologica",
+                color = PrimaryGreen,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 24.sp,
+                modifier = Modifier.weight(1f)
+            )
+
+            Row(verticalAlignment = Alignment.CenterVertically){
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(LiveGreen)
+                )
+
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "Live",
+                    color = PrimaryGreen,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp
+                )
+            }
+        }
+        HorizontalDivider(color = CardBorderGray, thickness = 1.dp)
+    }
+}
+
+@Composable
+fun ConditionsGrid() {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ConditionCard(
+                title = "Temp. Ambiental", value = "22°C", bgCard = TempBg, bgIcon = TempIconBg, tintIcon = TempIconTint,
+                icon = Icons.Rounded.Clear, modifier = Modifier.weight(1f)
+            )
+            ConditionCard(
+                title = "Humedad", value = "60%", bgCard = HumBg, bgIcon = HumIconBg, tintIcon = HumIconTint,
+                icon = Icons.Rounded.AccountBox, modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ConditionCard(
+                title = "ph del Suelo", value = "6.2", bgCard = PhBg, bgIcon = PhIconBg, tintIcon = PhIconTint,
+                icon = Icons.Rounded.DateRange, modifier = Modifier.weight(1f)
+            )
+            ConditionCard(
+                title = "Temp. Suelo", value = "18°C", bgCard = SoilTempBg, bgIcon = SoilTempIconBg, tintIcon = SoilTempIconTint,
+                icon = Icons.Rounded.Check, modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ConditionCard(
+                title = "Presion Atmosferica", value = "1014 hPa", bgCard = PressureBg, bgIcon = PressureIconBg, tintIcon = PressureIconTint,
+                icon = Icons.Rounded.AddCircle, modifier = Modifier.weight(1f)
+            )
+            ConditionCard(
+                title = "Humedad de Suelo", value = "30%", bgCard = SoilHumBg, bgIcon = SoilHumIconBg, tintIcon = SoilHumIconTint,
+                icon = Icons.Rounded.CheckCircle, modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+// --- 10. Componente: Tarjeta Muestreadora de Condición ---
+@Composable
+fun ConditionCard(
+    title: String,
+    value: String,
+    bgCard: Color,
+    bgIcon: Color,
+    tintIcon: Color,
+    icon: ImageVector,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.height(130.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = bgCard
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(bgIcon),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = title,
+                        tint = tintIcon,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Tendencia",
+                    tint = Color.Gray.copy(alpha = 0.6f),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            Column {
+                Text(
+                    text = value,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.Black
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = title,
+                    fontSize = 12.sp,
+                    color = Color.DarkGray
+                )
+            }
+        }
+    }
+}
+
+
+// =====================================================================
+// FUNCIONES AUXILIARES PARA EL CICLO DE VIDA
+// =====================================================================
+
+@Composable
+fun rememberMapViewWithLifecycle(): MapView {
+    val context = LocalContext.current
+    val mapView =  remember { MapView(context)}
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(
+        lifecycleOwner, mapView
+    ) {
+        val lifecycleObserver = LifecycleEventObserver{
+            _, event ->
+            when (event) {
+                Lifecycle.Event.ON_CREATE -> mapView.onCreate(Bundle())
+                Lifecycle.Event.ON_START -> mapView.onStart()
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                Lifecycle.Event.ON_STOP -> mapView.onStop()
+                Lifecycle.Event.ON_DESTROY -> mapView.onDestroy()
+                else -> throw  IllegalArgumentException()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
+            mapView.onDestroy()
+        }
+    }
+    return mapView
+}

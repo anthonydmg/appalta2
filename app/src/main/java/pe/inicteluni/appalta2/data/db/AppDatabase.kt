@@ -3,6 +3,7 @@ package pe.inicteluni.appalta2.data.db
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import pe.inicteluni.appalta2.utils.hashPassword
 
 class AppDatabase(context: Context):
     SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
@@ -52,28 +53,31 @@ class AppDatabase(context: Context):
                 )
             """.trimIndent()
         )
+        val passwordAdmin = hashPassword("Inictel123.")
 
         db.execSQL(
             """
-            INSERT INTO users (
-                email,
-                password_hash,
-                firstname,
-                father_lastname,
-                mother_lastname,
-                device_id,
-                is_verified
-            ) VALUES (
-                'admin@paltas2.com',
-                'a04c046c6507674533c00002a6ed6491f5ae7dddff83b30a68ee7c2fe9f88890',
-                'admin',
-                '',
-                '',
-                NULL,
-                1
+        INSERT INTO users (
+            email,
+            password_hash,
+            firstname,
+            father_lastname,
+            mother_lastname,
+            device_id,
+            is_verified
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        """.trimIndent(),
+                arrayOf(
+                    "admin.palta2@inictel-uni.edu.pe",
+                    passwordAdmin,
+                    "admin",
+                    "palta2",
+                    "didt",
+                    null,
+                    1
+                )
             )
-            """.trimIndent()
-        )
+
         // Tabla Diagnostico
         db.execSQL(
             """
@@ -110,7 +114,7 @@ class AppDatabase(context: Context):
 
     companion object {
         const val DATABASE_NAME = "app_database.db"
-        const val DATABASE_VERSION = 12
+        const val DATABASE_VERSION = 14
 
     }
 }
