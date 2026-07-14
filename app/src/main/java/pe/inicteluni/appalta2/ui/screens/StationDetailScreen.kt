@@ -1,7 +1,5 @@
 package pe.inicteluni.appalta2.ui.screens
 
-import android.os.Bundle
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,7 +15,6 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,9 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,15 +31,21 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
 import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.MapLibreMap
 // --- 1. Paleta de Colores ---
+import org.maplibre.android.maps.MapLibreMapOptions // <-- No olvides agregar este import arriba
+import org.maplibre.android.maps.Style
+import android.animation.ValueAnimator
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.ui.res.painterResource
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.geojson.Point
+import pe.inicteluni.appalta2.R
 
 val LiveGreen = Color(0xFF4CAF50)
 
@@ -74,7 +75,7 @@ val SoilHumIconBg = Color(0xFFFFF59D)
 val SoilHumIconTint = Color(0xFF827717)
 
 @Composable
-fun StationDetailScreen(onBackClick: () -> Unit) {
+fun StationDetailScreen(onBackClick: () -> Unit, onMetricClick: (String) -> Unit) {
     Scaffold(
         containerColor = BackgroundGray,
         topBar = {
@@ -115,7 +116,7 @@ fun StationDetailScreen(onBackClick: () -> Unit) {
             Spacer(modifier = Modifier.height(16.dp))
 
             // Cuadrícula de Condiciones (usando Rows para evitar scroll anidado)
-            ConditionsGrid()
+            ConditionsGrid(onMetricClick)
 
             Spacer(modifier = Modifier.height(32.dp))
         }
@@ -137,6 +138,27 @@ fun MapSectionCard(){
     val mapView =  rememberMapViewWithLifecycle()
 
     //Estilo JSON de ArcGIS (Idéntico, el motor sigue siendo el mismo)
+
+//    val arcGisStyleJson = """
+//        {
+//          "version": 8,
+//          "sources": {
+//            "osm": {
+//              "type": "raster",
+//              "tiles": ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+//              "tileSize": 256
+//            }
+//          },
+//          "layers": [
+//            {
+//              "id": "osm-layer",
+//              "type": "raster",
+//              "source": "osm"
+//            }
+//          ]
+//        }
+//        """.trimIndent()
+
     val arcGisStyleJson = """
         {
           "version": 8,
@@ -191,7 +213,8 @@ fun MapSectionCard(){
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.AccountBox,
+                        painter = painterResource(R.drawable.icon_batery),
+                        //imageVector = Icons.Rounded.AccountBox,
                         contentDescription = "Batería",
                         tint = PrimaryGreen,
                         modifier = Modifier.size(16.dp)
@@ -221,25 +244,100 @@ fun MapSectionCard(){
                     .clip(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))
                     .background(Color(0xFFF4F7F5))
             ){
+//                AndroidView(
+//                    modifier = Modifier.fillMaxSize(),
+//                    factory = {
+//                        mapView.apply {
+//                            getMapAsync { map ->
+//                                mapLibreMap = map  // Guardamos la referencia para los botones de zoom
+//                                map.setStyle(arcGisStyleJson){ style ->
+//                                    map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
+//                                        .target(stationLocation)
+//                                        .zoom(12.5)
+//                                        .build()
+//                                }
+//
+//                                // Ocultar el logo de MapLibre si interfiere con tu diseño
+//                                map.uiSettings.isLogoEnabled = false
+//                                map.uiSettings.isAttributionEnabled = false
+//                                map.uiSettings.isCompassEnabled = false
+//                            }
+//                        }
+//                    }
+//                )
+                var pulseAnimator: ValueAnimator? = null
+
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = {
+                        // USAMOS LA VARIABLE mapView QUE YA TIENE EL CICLO DE VIDA (sin el "ctx -> MapView(ctx)")
                         mapView.apply {
                             getMapAsync { map ->
-                                mapLibreMap = map  // Guardamos la referencia para los botones de zoom
-                                map.setStyle(arcGisStyleJson){ style ->
+                                mapLibreMap = map
+
+                                // FORZAR EL ESTILO DE FORMA EXPLÍCITA
+                                map.setStyle(Style.Builder().fromJson(arcGisStyleJson)) { style ->
+                                    // 1. Crear la fuente de datos con la coordenada de la estación
+                                    val sourceId = "station-source"
+                                    val stationPoint = Point.fromLngLat(stationLocation.longitude, stationLocation.latitude)
+                                    style.addSource(GeoJsonSource(sourceId, stationPoint))
+
+                                    // 2. Capa 1: El "Aura" que va a palpitar (Verde clarito)
+                                    val pulseLayerId = "station-pulse-layer"
+                                    val pulseLayer = CircleLayer(pulseLayerId, sourceId).withProperties(
+                                        PropertyFactory.circleColor("#A5D6A7"), // Verde claro
+                                        PropertyFactory.circleRadius(10f),
+                                        PropertyFactory.circleOpacity(0.6f),
+                                        PropertyFactory.circleStrokeWidth(0f)
+                                    )
+                                    style.addLayer(pulseLayer)
+                                    // 3. Capa 2: El punto central sólido (Verde oscuro)
+                                    val dotLayerId = "station-dot-layer"
+                                    val dotLayer = CircleLayer(dotLayerId, sourceId).withProperties(
+                                        PropertyFactory.circleColor("#00643C"), // Tu PrimaryGreen
+                                        PropertyFactory.circleRadius(6f),
+                                        PropertyFactory.circleStrokeColor("#FFFFFF"), // Borde blanco
+                                        PropertyFactory.circleStrokeWidth(2f)
+                                    )
+                                    style.addLayer(dotLayer)
+
+                                    // 4. Crear la animación de latido infinito
+                                    pulseAnimator = ValueAnimator.ofFloat(8f, 25f).apply {
+                                        duration = 1500 // 1.5 segundos por latido
+                                        repeatCount = ValueAnimator.INFINITE
+                                        repeatMode = ValueAnimator.RESTART
+
+                                        addUpdateListener { animator ->
+                                            val currentRadius = animator.animatedValue as Float
+                                            // Calcular opacidad: se desvanece a medida que se hace más grande
+                                            val currentOpacity = 1f - ((currentRadius - 8f) / 17f)
+
+                                            // Actualizar la capa en el mapa en tiempo real
+                                            val layer = style.getLayerAs<CircleLayer>(pulseLayerId)
+                                            layer?.setProperties(
+                                                PropertyFactory.circleRadius(currentRadius),
+                                                PropertyFactory.circleOpacity(currentOpacity)
+                                            )
+                                        }
+                                        start()
+                                    }
+
+                                    // Esto se ejecuta cuando el estilo se carga correctamente
                                     map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
                                         .target(stationLocation)
-                                        .zoom(12.5)
+                                        .zoom(17.0)
                                         .build()
                                 }
 
-                                // Ocultar el logo de MapLibre si interfiere con tu diseño
                                 map.uiSettings.isLogoEnabled = false
                                 map.uiSettings.isAttributionEnabled = false
-                                map.uiSettings.isCompassEnabled = false
                             }
                         }
+                    },
+                    // CUANDO EL COMPONENTE DESAPARECE, DETENEMOS LA ANIMACIÓN
+                    onRelease = {
+                        pulseAnimator?.cancel()
+                        pulseAnimator?.removeAllUpdateListeners()
                     }
                 )
 
@@ -254,7 +352,7 @@ fun MapSectionCard(){
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Add,
+                        painter = painterResource(R.drawable.icon_mas),
                         contentDescription = "Acercar",
                         modifier = Modifier
                             .size(32.dp)
@@ -271,7 +369,7 @@ fun MapSectionCard(){
                         thickness = 1.dp
                     )
                     Icon(
-                        imageVector = Icons.Rounded.Clear,
+                        painter = painterResource(R.drawable.icon_menos),
                         contentDescription = "Alejar",
                         modifier = Modifier
                             .size(32.dp)
@@ -405,36 +503,42 @@ fun CustomTopBar(onBackClick: () -> Unit) {
 }
 
 @Composable
-fun ConditionsGrid() {
+fun ConditionsGrid(onMetricClick: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ConditionCard(
                 title = "Temp. Ambiental", value = "22°C", bgCard = TempBg, bgIcon = TempIconBg, tintIcon = TempIconTint,
-                icon = Icons.Rounded.Clear, modifier = Modifier.weight(1f)
+                icon = R.drawable.icon_sol, modifier = Modifier.weight(1f),
+                onClick = { onMetricClick("temp_amb") }
             )
             ConditionCard(
                 title = "Humedad", value = "60%", bgCard = HumBg, bgIcon = HumIconBg, tintIcon = HumIconTint,
-                icon = Icons.Rounded.AccountBox, modifier = Modifier.weight(1f)
+                icon = R.drawable.icon_agua, modifier = Modifier.weight(1f),
+                onClick = { onMetricClick("humedad") }
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ConditionCard(
                 title = "ph del Suelo", value = "6.2", bgCard = PhBg, bgIcon = PhIconBg, tintIcon = PhIconTint,
-                icon = Icons.Rounded.DateRange, modifier = Modifier.weight(1f)
+                icon = R.drawable.icon_ph, modifier = Modifier.weight(1f),
+                onClick = { onMetricClick("ph_suelo") }
             )
             ConditionCard(
                 title = "Temp. Suelo", value = "18°C", bgCard = SoilTempBg, bgIcon = SoilTempIconBg, tintIcon = SoilTempIconTint,
-                icon = Icons.Rounded.Check, modifier = Modifier.weight(1f)
+                icon = R.drawable.icon_temperature, modifier = Modifier.weight(1f),
+                onClick = { onMetricClick("temp_suelo") }
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ConditionCard(
                 title = "Presion Atmosferica", value = "1014 hPa", bgCard = PressureBg, bgIcon = PressureIconBg, tintIcon = PressureIconTint,
-                icon = Icons.Rounded.AddCircle, modifier = Modifier.weight(1f)
+                icon = R.drawable.icon_pres, modifier = Modifier.weight(1f),
+                onClick = { onMetricClick("presion") }
             )
             ConditionCard(
                 title = "Humedad de Suelo", value = "30%", bgCard = SoilHumBg, bgIcon = SoilHumIconBg, tintIcon = SoilHumIconTint,
-                icon = Icons.Rounded.CheckCircle, modifier = Modifier.weight(1f)
+                icon = R.drawable.icon_humedad, modifier = Modifier.weight(1f),
+                onClick = { onMetricClick("hum_suelo") }
             )
         }
     }
@@ -448,11 +552,14 @@ fun ConditionCard(
     bgCard: Color,
     bgIcon: Color,
     tintIcon: Color,
-    icon: ImageVector,
-    modifier: Modifier = Modifier
+    icon: Int,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
 ) {
     Surface(
-        modifier = modifier.height(130.dp),
+        modifier = modifier
+            .height(130.dp)
+            .clickable { onClick() },
         shape = RoundedCornerShape(16.dp),
         color = bgCard
     ) {
@@ -473,7 +580,8 @@ fun ConditionCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = icon,
+                        painter = painterResource(icon),
+                        //imageVector = icon,
                         contentDescription = title,
                         tint = tintIcon,
                         modifier = Modifier.size(20.dp)
@@ -481,7 +589,7 @@ fun ConditionCard(
                 }
 
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                     contentDescription = "Tendencia",
                     tint = Color.Gray.copy(alpha = 0.6f),
                     modifier = Modifier.size(20.dp)
@@ -514,7 +622,12 @@ fun ConditionCard(
 @Composable
 fun rememberMapViewWithLifecycle(): MapView {
     val context = LocalContext.current
-    val mapView =  remember { MapView(context)}
+    val mapView = remember {
+        // EL SECRETO: Habilitar TextureMode para que Jetpack Compose pueda
+        // aplicar el 'clip' de bordes redondeados sin romper el mapa.
+        val options = MapLibreMapOptions.createFromAttributes(context).textureMode(true)
+        MapView(context, options)
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(
         lifecycleOwner, mapView
@@ -522,13 +635,13 @@ fun rememberMapViewWithLifecycle(): MapView {
         val lifecycleObserver = LifecycleEventObserver{
             _, event ->
             when (event) {
-                Lifecycle.Event.ON_CREATE -> mapView.onCreate(Bundle())
+                Lifecycle.Event.ON_CREATE -> mapView.onCreate(null)
                 Lifecycle.Event.ON_START -> mapView.onStart()
                 Lifecycle.Event.ON_RESUME -> mapView.onResume()
                 Lifecycle.Event.ON_PAUSE -> mapView.onPause()
                 Lifecycle.Event.ON_STOP -> mapView.onStop()
                 Lifecycle.Event.ON_DESTROY -> mapView.onDestroy()
-                else -> throw  IllegalArgumentException()
+                else -> {}
             }
         }
         lifecycleOwner.lifecycle.addObserver(lifecycleObserver)

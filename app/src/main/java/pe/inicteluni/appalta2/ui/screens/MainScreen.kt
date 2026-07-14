@@ -114,6 +114,17 @@ fun MainScreen(
 
                 composable("station-detail") {
                     StationDetailScreen(
+                        onBackClick = { innerNavController.popBackStack() },
+                        onMetricClick = { metricId ->
+                            innerNavController.navigate("history/$metricId")
+                        }
+                    )
+                }
+
+                composable("history/{metricId}") { backStackEntry ->
+                    val metricId = backStackEntry.arguments?.getString("metricId") ?: "temp"
+                    MetricHistoryScreen(
+                        metricId = metricId,
                         onBackClick = { innerNavController.popBackStack() }
                     )
                 }
