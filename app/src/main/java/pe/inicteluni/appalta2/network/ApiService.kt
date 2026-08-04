@@ -2,7 +2,10 @@ package pe.inicteluni.appalta2.network
 
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Path
+import retrofit2.http.Query
 
 data class LoginRequest(
     val email: String,
@@ -38,19 +41,61 @@ data class ResendVerificationRequest(
     val email: String
 )
 
+data class SensorMeasurementResponse(
+    val sensor_code: String,
+    val value: Double
+)
+
+data class StationResponse(
+    val station_code: String,
+    val measurement_timestamp: Long?,
+    val latitude: Double?,
+    val longitude: Double?,
+    val battery_level: Double?,
+    val measurements: List<SensorMeasurementResponse>
+)
+
+data class SensorMeasurementHistoryItem(
+    val timestamp: Long,
+    val value: Double
+)
+
+data class SensorMeasurementHistoryResponse(
+    val station_code: String,
+    val sensor_code: String,
+    val measurements: List<SensorMeasurementHistoryItem>
+)
+
 interface ApiService {
-    @POST("/api/register")
+    @POST("/api/v1/user/register")
     suspend fun register(@Body request: RegisterRequest): Response<Unit>
 
-    @POST("/api/login")
+    @POST("/api/v1/user/login")
     suspend fun login(@Body request: LoginRequest): Response<TokenResponse>
 
-    @POST("/api/refresh")
+    @POST("/api/v1/user/refresh")
     suspend fun refresh(@Body request: String): Response<TokenResponse>
 
-    @POST("/api/resend-verification")
+    @POST("/api/v1/user/resend-verification")
     suspend fun resendVerification(@Body request: ResendVerificationRequest): Response<Unit>
 
-    @POST("/api/password/forgot")
+    @POST("/api/v1/user/password/forgot")
     suspend fun forgotPassword(@Body request: Map<String, String>): Response<Unit>
+
+    @GET("/api/v1/stations")
+    suspend fun getStations(): Response<List<StationResponse>>
+
+    @GET("/api/v1/stations/{station_code}/latest")
+    suspend fun getLatestStation(
+        @Path("station_code") stationCode: String
+    ): Response<StationResponse>
+
+    @GET("/api/v1/stations/{station_code}/sensors/{sensor_code}/measurements")
+    suspend fun getSensorHistory(
+        @Path("station_code") stationCode: String,
+        @Path("sensor_code") sensorCode: String,
+        @Query("start_time") startTime: Long? = null,
+        @Query("end_time") endTime: Long? = null,
+        @Query("limit") limit: Int? = null
+    ): Response<SensorMeasurementHistoryResponse>
 }

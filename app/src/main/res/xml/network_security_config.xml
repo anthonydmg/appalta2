@@ -2,6 +2,6 @@
 <network-security-config>
     <domain-config cleartextTrafficPermitted="true">
         <!-- Tu IP local -->
-        <domain includeSubdomains="true">192.168.137.1</domain>
+        <domain includeSubdomains="true">10.131.100.122</domain>
     </domain-config>
 </network-security-config>

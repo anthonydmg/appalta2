@@ -25,18 +25,20 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import pe.inicteluni.appalta2.R
+import pe.inicteluni.appalta2.ui.viewmodels.StationViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.UserViewModel
 
 @Composable
 fun MainScreen(
     navController: NavHostController,
     userViewModel: UserViewModel,
+    stationViewModel: StationViewModel,
     onLogout: () -> Unit){
     val innerNavController = rememberNavController()
     val backStackEntry by innerNavController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination?.route?: ""
     // Rutas que si deben mostrar NavegationBar
-    val bottomBarRoutes = listOf("home", "history")
+    val bottomBarRoutes = listOf("home", "history", "station", "station-detail")
 
     Scaffold(
         bottomBar = {
@@ -109,7 +111,8 @@ fun MainScreen(
 
                 composable("station") { StationSelectionScreen(
                     onStationClick = { station -> innerNavController.navigate("station-detail")
-                    }
+                    },
+                    viewModel = stationViewModel
                 ) }
 
                 composable("station-detail") {

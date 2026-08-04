@@ -53,7 +53,7 @@ fun getMetricConfig(metricId: String): MetricConfig {
             listOf("22.4 °C" to "Hace 5 minutos", "21.8 °C" to "Hace 20 minutos", "20.5 °C" to "Hace 45 minutos")
         )
         "humedad" -> MetricConfig(
-            "Humedad", "Fluctuación de Humedad", "% Humedad", R.drawable.icon_agua,
+            "Humedad", "Fluctuación de Humedad", "% Humedad", R.drawable.ic_agua,
             Color(0xFF29B6F6), Color(0xFFE1F5FE),
             "65%", Color(0xFFBBDEFB), Color(0xFF0D47A1),
             "60%", Color(0xFFEEEEEE), Color(0xFF424242),
@@ -85,7 +85,7 @@ fun getMetricConfig(metricId: String): MetricConfig {
             listOf("1014 hPa" to "Hace 5 minutos", "1013 hPa" to "Hace 20 minutos", "1015 hPa" to "Hace 45 minutos")
         )
         else -> MetricConfig( // hum_suelo por defecto
-            "Humedad de Suelo", "Fluctuación de Humedad (Suelo)", "%", R.drawable.icon_humedad,
+            "Humedad de Suelo", "Fluctuación de Humedad (Suelo)", "%", R.drawable.ic_humedad,
             Color(0xFFD4E157), Color(0xFFF9FBE7),
             "35%", Color(0xFFF9FBE7), Color(0xFF827717),
             "30%", Color(0xFFEEEEEE), Color(0xFF424242),

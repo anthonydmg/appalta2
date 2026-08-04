@@ -15,6 +15,8 @@ import androidx.compose.material.icons.rounded.AccountCircle
 
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,7 +25,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import pe.inicteluni.appalta2.R
+import pe.inicteluni.appalta2.network.StationResponse
+import pe.inicteluni.appalta2.ui.viewmodels.StationViewModel
 
 // --- 1. Definición de Colores ---
 val PrimaryGreen = Color(0xFF00643C)
@@ -36,47 +41,50 @@ val LightIconBackground = Color(0xFFF0F4F1)
 val BadgeBackground = Color(0xFFE8ECEF)
 
 // --- 2. Modelo de Datos ---
-data class StationData(
-    val name: String,
-    val id: String,
-    val latitude: String,
-    val longitude: String,
-    val isOnline: Boolean,
-    val lastUpdate: String
-)
+//data class StationData(
+//    val name: String,
+//    val id: String,
+//    val latitude: String,
+//    val longitude: String,
+//    val isOnline: Boolean,
+//    val lastUpdate: String
+//)
 
 // --- 3. Pantalla Principal ---
 @Composable
 fun StationSelectionScreen(modifier: Modifier = Modifier,
-                           onStationClick: (StationData) -> Unit,
+                           viewModel: StationViewModel,
+                           onStationClick: (StationResponse) -> Unit,
                            ) {
     // Datos extraídos de tu imagen
-    val stations = listOf(
-        StationData(
-            name = "Estación Norte – Lote 1",
-            id = "ET-N01",
-            latitude = "-34.6037",
-            longitude = "-58.3816",
-            isOnline = true,
-            lastUpdate = "Últimos datos: hace 2 min"
-        ),
-        StationData(
-            name = "Estación Sur – Lote 2",
-            id = "ET-N02",
-            latitude = "-34.6037",
-            longitude = "-58.3816",
-            isOnline = true,
-            lastUpdate = "Últimos datos: hace 5 min"
-        ),
-        StationData(
-            name = "Estación Experimental",
-            id = "ET-N03",
-            latitude = "-34.6150",
-            longitude = "-58.4333",
-            isOnline = false,
-            lastUpdate = "Últimos datos: hace 3 horas"
-        )
-    )
+    val stations by viewModel.stations.collectAsState()
+
+//    val stations = listOf(
+//        StationData(
+//            name = "Estación Norte – Lote 1",
+//            id = "ET-N01",
+//            latitude = "-34.6037",
+//            longitude = "-58.3816",
+//            isOnline = true,
+//            lastUpdate = "Últimos datos: hace 2 min"
+//        ),
+//        StationData(
+//            name = "Estación Sur – Lote 2",
+//            id = "ET-N02",
+//            latitude = "-34.6037",
+//            longitude = "-58.3816",
+//            isOnline = true,
+//            lastUpdate = "Últimos datos: hace 5 min"
+//        ),
+//        StationData(
+//            name = "Estación Experimental",
+//            id = "ET-N03",
+//            latitude = "-34.6150",
+//            longitude = "-58.4333",
+//            isOnline = false,
+//            lastUpdate = "Últimos datos: hace 3 horas"
+//        )
+//    )
 
     Column(
         modifier = modifier
@@ -122,12 +130,12 @@ fun StationSelectionScreen(modifier: Modifier = Modifier,
 
 // --- 4. Componente de la Tarjeta ---
 @Composable
-fun StationCard(station: StationData, onClick: () -> Unit) {
+fun StationCard(station: StationResponse, onClick: () -> Unit) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(
-                enabled = station.isOnline,
+                enabled = true,
                 onClick = onClick
             ),
         shape = RoundedCornerShape(12.dp),
@@ -145,14 +153,14 @@ fun StationCard(station: StationData, onClick: () -> Unit) {
                 modifier = Modifier
                     .size(52.dp)
                     .clip(CircleShape)
-                    .background(if (station.isOnline) LightIconBackground else BackgroundGray),
+                    .background(if (true) LightIconBackground else BackgroundGray),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    painter = painterResource(if (station.isOnline) R.drawable.estacion_wifi else R.drawable.estacion_wifi_off),
+                    painter = painterResource(if (true) R.drawable.estacion_wifi else R.drawable.estacion_wifi_off),
                     //imageVector = if (station.isOnline) Icons.Rounded.AccountBox else Icons.Rounded.AccountCircle,
                     contentDescription = null,
-                    tint = if (station.isOnline) PrimaryGreen else TextGray,
+                    tint = if (true) PrimaryGreen else TextGray,
                     modifier = Modifier.size(28.dp)
                 )
             }
@@ -163,7 +171,7 @@ fun StationCard(station: StationData, onClick: () -> Unit) {
             Column(modifier = Modifier.weight(1f)) {
                 // Nombre de la Estación
                 Text(
-                    text = station.name,
+                    text = station.station_code,
                     color = Color.Black,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold
@@ -178,7 +186,7 @@ fun StationCard(station: StationData, onClick: () -> Unit) {
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = "ID: ${station.id}",
+                        text = "ID: ${station.station_code}",
                         color = TextGray,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium
@@ -211,12 +219,12 @@ fun StationCard(station: StationData, onClick: () -> Unit) {
                         modifier = Modifier
                             .size(8.dp)
                             .clip(CircleShape)
-                            .background(if (station.isOnline) ActiveGreen else OfflineRed)
+                            .background(if (true) ActiveGreen else OfflineRed)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (station.isOnline) "Operativo" else "Fuera de Línea",
-                        color = if (station.isOnline) PrimaryGreen else OfflineRed,
+                        text = if (true) "Operativo" else "Fuera de Línea",
+                        color = if (true) PrimaryGreen else OfflineRed,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -226,11 +234,28 @@ fun StationCard(station: StationData, onClick: () -> Unit) {
 
                 // Última actualización
                 Text(
-                    text = station.lastUpdate,
+                    text = formatRelativeTime(station.measurement_timestamp),
                     color = TextGray,
                     fontSize = 12.sp
                 )
             }
         }
+    }
+}
+
+fun formatRelativeTime(timestamp: Long?): String {
+
+    if (timestamp == null) {
+        return "Sin datos"
+    }
+
+    // Si tu API devuelve segundos Unix
+    val diff = System.currentTimeMillis() / 1000 - timestamp
+
+    return when {
+        diff < 60 -> "Hace ${diff}s"
+        diff < 3600 -> "Hace ${diff / 60} min"
+        diff < 86400 -> "Hace ${diff / 3600} h"
+        else -> "Hace ${diff / 86400} días"
     }
 }

@@ -513,7 +513,7 @@ fun ConditionsGrid(onMetricClick: (String) -> Unit) {
             )
             ConditionCard(
                 title = "Humedad", value = "60%", bgCard = HumBg, bgIcon = HumIconBg, tintIcon = HumIconTint,
-                icon = R.drawable.icon_agua, modifier = Modifier.weight(1f),
+                icon = R.drawable.ic_agua, modifier = Modifier.weight(1f),
                 onClick = { onMetricClick("humedad") }
             )
         }
@@ -537,7 +537,7 @@ fun ConditionsGrid(onMetricClick: (String) -> Unit) {
             )
             ConditionCard(
                 title = "Humedad de Suelo", value = "30%", bgCard = SoilHumBg, bgIcon = SoilHumIconBg, tintIcon = SoilHumIconTint,
-                icon = R.drawable.icon_humedad, modifier = Modifier.weight(1f),
+                icon = R.drawable.ic_humedad, modifier = Modifier.weight(1f),
                 onClick = { onMetricClick("hum_suelo") }
             )
         }
