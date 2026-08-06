@@ -120,7 +120,8 @@ fun MainScreen(
                         onBackClick = { innerNavController.popBackStack() },
                         onMetricClick = { metricId ->
                             innerNavController.navigate("history/$metricId")
-                        }
+                        },
+                        viewModel = stationViewModel
                     )
                 }
 
@@ -128,6 +129,7 @@ fun MainScreen(
                     val metricId = backStackEntry.arguments?.getString("metricId") ?: "temp"
                     MetricHistoryScreen(
                         metricId = metricId,
+                        viewModel = stationViewModel,
                         onBackClick = { innerNavController.popBackStack() }
                     )
                 }

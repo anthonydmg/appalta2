@@ -40,12 +40,22 @@ import org.maplibre.android.maps.MapLibreMapOptions // <-- No olvides agregar es
 import org.maplibre.android.maps.Style
 import android.animation.ValueAnimator
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.res.painterResource
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.geojson.Point
 import pe.inicteluni.appalta2.R
+import pe.inicteluni.appalta2.network.StationResponse
+import pe.inicteluni.appalta2.network.humidity
+import pe.inicteluni.appalta2.network.pressure
+import pe.inicteluni.appalta2.network.soilMoisture
+import pe.inicteluni.appalta2.network.soilPh
+import pe.inicteluni.appalta2.network.soilTemperature
+import pe.inicteluni.appalta2.network.temperature
+import pe.inicteluni.appalta2.ui.viewmodels.StationViewModel
 
 val LiveGreen = Color(0xFF4CAF50)
 
@@ -75,7 +85,24 @@ val SoilHumIconBg = Color(0xFFFFF59D)
 val SoilHumIconTint = Color(0xFF827717)
 
 @Composable
-fun StationDetailScreen(onBackClick: () -> Unit, onMetricClick: (String) -> Unit) {
+fun StationDetailScreen(onBackClick: () -> Unit,
+                        viewModel: StationViewModel,
+                        onMetricClick: (String) -> Unit) {
+
+    val station by viewModel.selectedStation.collectAsState()
+
+    val refreshing by viewModel.refreshing.collectAsState()
+
+    LaunchedEffect(station?.station_code) {
+
+        if (station != null) {
+
+            viewModel.refreshSelectedStation()
+
+        }
+
+    }
+
     Scaffold(
         containerColor = BackgroundGray,
         topBar = {
@@ -91,7 +118,7 @@ fun StationDetailScreen(onBackClick: () -> Unit, onMetricClick: (String) -> Unit
                 .padding(horizontal =20.dp)
         ) {
             Spacer(modifier = Modifier.height(16.dp))
-            MapSectionCard()
+            MapSectionCard(station)
             Spacer(modifier = Modifier.height(24.dp))
             // Título "Condiciones Actuales" y botón actualizar
             Row(
@@ -99,24 +126,51 @@ fun StationDetailScreen(onBackClick: () -> Unit, onMetricClick: (String) -> Unit
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+
                 Text(
-                    text = "Condiciones Actuales",
-                    fontSize = 18.sp,
+                    text = "Últimas Lecturas",
+                    fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.Black
+                    color = Color.Black,
+                    modifier = Modifier.weight(1f)
                 )
-                Icon(
-                    imageVector = Icons.Rounded.Refresh,
-                    contentDescription = "Actualizar",
-                    tint = TextGray,
-                    modifier = Modifier.clickable { /* Acción de refresco */ }
+
+                Text(
+                    text = formatRelativeTime(station?.measurement_timestamp),
+                    fontSize = 16.sp,
+                    color = TextGray
                 )
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                if (refreshing) {
+
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.dp,
+                        color = PrimaryGreen
+                    )
+
+                } else {
+
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = "Actualizar",
+                        tint = TextGray,
+                        modifier = Modifier.clickable {
+                            viewModel.refreshSelectedStation()
+                        }
+                    )
+
+                }
+
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
             // Cuadrícula de Condiciones (usando Rows para evitar scroll anidado)
-            ConditionsGrid(onMetricClick)
+            ConditionsGrid( station = station,
+                            onMetricClick)
 
             Spacer(modifier = Modifier.height(32.dp))
         }
@@ -127,9 +181,23 @@ fun StationDetailScreen(onBackClick: () -> Unit, onMetricClick: (String) -> Unit
 }
 
 @Composable
-fun MapSectionCard(){
+fun MapSectionCard(
+    station: StationResponse?
+){
     val context = LocalContext.current
-    val stationLocation = LatLng(-12.083875783928, -76.99706580385)
+    val stationLocation = remember(station) {
+
+        LatLng(
+
+            station?.latitude ?: -12.08387,
+
+            station?.longitude ?: -76.99706
+
+        )
+
+    }
+
+    //val stationLocation = LatLng(-12.083875783928, -76.99706580385)
     var mapLibreMap by remember { mutableStateOf<MapLibreMap?>(null) }
 
 //    LaunchedEffect(Unit) {
@@ -193,13 +261,13 @@ fun MapSectionCard(){
                 verticalAlignment = Alignment.CenterVertically
             ){
                 Column(modifier = Modifier.weight(1f)){
-                    Text(text = "Estacion Note - Lote 1",
+                    Text(text = station?.station_code ?: "",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.Black
                     )
                     Text(
-                        text = "Lat: -34.6037, Lng: -58.3816",
+                        text = "Lat: ${station?.latitude}, Lng: ${station?.longitude}",
                         fontSize = 12.sp,
                         color = TextGray
                     )
@@ -503,42 +571,44 @@ fun CustomTopBar(onBackClick: () -> Unit) {
 }
 
 @Composable
-fun ConditionsGrid(onMetricClick: (String) -> Unit) {
+fun ConditionsGrid(
+    station: StationResponse?,
+    onMetricClick: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ConditionCard(
-                title = "Temp. Ambiental", value = "22°C", bgCard = TempBg, bgIcon = TempIconBg, tintIcon = TempIconTint,
+                title = "Temp. Ambiental", value = "${station?.temperature() ?: "--"}°C", bgCard = TempBg, bgIcon = TempIconBg, tintIcon = TempIconTint,
                 icon = R.drawable.icon_sol, modifier = Modifier.weight(1f),
-                onClick = { onMetricClick("temp_amb") }
+                onClick = { onMetricClick("ambient_temperature") }
             )
             ConditionCard(
-                title = "Humedad", value = "60%", bgCard = HumBg, bgIcon = HumIconBg, tintIcon = HumIconTint,
+                title = "Humedad", value = "${station?.humidity() ?: "--"}%", bgCard = HumBg, bgIcon = HumIconBg, tintIcon = HumIconTint,
                 icon = R.drawable.ic_agua, modifier = Modifier.weight(1f),
-                onClick = { onMetricClick("humedad") }
+                onClick = { onMetricClick("ambient_humidity") }
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ConditionCard(
-                title = "ph del Suelo", value = "6.2", bgCard = PhBg, bgIcon = PhIconBg, tintIcon = PhIconTint,
+                title = "ph del Suelo", value = "${station?.soilPh() ?: "--"}", bgCard = PhBg, bgIcon = PhIconBg, tintIcon = PhIconTint,
                 icon = R.drawable.icon_ph, modifier = Modifier.weight(1f),
-                onClick = { onMetricClick("ph_suelo") }
+                onClick = { onMetricClick("soil_ph") }
             )
             ConditionCard(
-                title = "Temp. Suelo", value = "18°C", bgCard = SoilTempBg, bgIcon = SoilTempIconBg, tintIcon = SoilTempIconTint,
+                title = "Temp. Suelo", value = "${station?.soilTemperature() ?: "--"}°C", bgCard = SoilTempBg, bgIcon = SoilTempIconBg, tintIcon = SoilTempIconTint,
                 icon = R.drawable.icon_temperature, modifier = Modifier.weight(1f),
-                onClick = { onMetricClick("temp_suelo") }
+                onClick = { onMetricClick("soil_temperature") }
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ConditionCard(
-                title = "Presion Atmosferica", value = "1014 hPa", bgCard = PressureBg, bgIcon = PressureIconBg, tintIcon = PressureIconTint,
+                title = "Presion Atmosferica", value = "${station?.pressure() ?: "--"} hPa", bgCard = PressureBg, bgIcon = PressureIconBg, tintIcon = PressureIconTint,
                 icon = R.drawable.icon_pres, modifier = Modifier.weight(1f),
-                onClick = { onMetricClick("presion") }
+                onClick = { onMetricClick("atmospheric_pressure") }
             )
             ConditionCard(
-                title = "Humedad de Suelo", value = "30%", bgCard = SoilHumBg, bgIcon = SoilHumIconBg, tintIcon = SoilHumIconTint,
+                title = "Humedad de Suelo", value = "${station?.soilMoisture() ?: "--"}%", bgCard = SoilHumBg, bgIcon = SoilHumIconBg, tintIcon = SoilHumIconTint,
                 icon = R.drawable.ic_humedad, modifier = Modifier.weight(1f),
-                onClick = { onMetricClick("hum_suelo") }
+                onClick = { onMetricClick("soil_moisture") }
             )
         }
     }

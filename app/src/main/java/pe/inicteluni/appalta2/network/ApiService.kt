@@ -49,11 +49,37 @@ data class SensorMeasurementResponse(
 data class StationResponse(
     val station_code: String,
     val measurement_timestamp: Long?,
+    val online: Boolean?,
     val latitude: Double?,
     val longitude: Double?,
     val battery_level: Double?,
     val measurements: List<SensorMeasurementResponse>
+
 )
+
+fun StationResponse.getMeasurement(sensorCode: String): Double? {
+    return measurements
+        .firstOrNull { it.sensor_code == sensorCode }
+        ?.value
+}
+
+fun StationResponse.temperature() =
+    getMeasurement("ambient_temperature")
+
+fun StationResponse.humidity() =
+    getMeasurement("ambient_humidity")
+
+fun StationResponse.pressure() =
+    getMeasurement("atmospheric_pressure")
+
+fun StationResponse.soilTemperature() =
+    getMeasurement("soil_temperature")
+
+fun StationResponse.soilMoisture() =
+    getMeasurement("soil_moisture")
+
+fun StationResponse.soilPh() =
+    getMeasurement("soil_ph")
 
 data class SensorMeasurementHistoryItem(
     val timestamp: Long,
@@ -67,30 +93,30 @@ data class SensorMeasurementHistoryResponse(
 )
 
 interface ApiService {
-    @POST("/api/v1/user/register")
+    @POST("v1/user/register")
     suspend fun register(@Body request: RegisterRequest): Response<Unit>
 
-    @POST("/api/v1/user/login")
+    @POST("v1/user/login")
     suspend fun login(@Body request: LoginRequest): Response<TokenResponse>
 
-    @POST("/api/v1/user/refresh")
+    @POST("v1/user/refresh")
     suspend fun refresh(@Body request: String): Response<TokenResponse>
 
-    @POST("/api/v1/user/resend-verification")
+    @POST("v1/user/resend-verification")
     suspend fun resendVerification(@Body request: ResendVerificationRequest): Response<Unit>
 
-    @POST("/api/v1/user/password/forgot")
+    @POST("v1/user/password/forgot")
     suspend fun forgotPassword(@Body request: Map<String, String>): Response<Unit>
 
-    @GET("/api/v1/stations")
+    @GET("v1/stations")
     suspend fun getStations(): Response<List<StationResponse>>
 
-    @GET("/api/v1/stations/{station_code}/latest")
+    @GET("v1/stations/{station_code}/latest")
     suspend fun getLatestStation(
         @Path("station_code") stationCode: String
     ): Response<StationResponse>
 
-    @GET("/api/v1/stations/{station_code}/sensors/{sensor_code}/measurements")
+    @GET("v1/stations/{station_code}/sensors/{sensor_code}/measurements")
     suspend fun getSensorHistory(
         @Path("station_code") stationCode: String,
         @Path("sensor_code") sensorCode: String,

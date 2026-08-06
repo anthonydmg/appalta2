@@ -1,5 +1,6 @@
 package pe.inicteluni.appalta2.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,6 +10,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.rounded.AccountBox
 import androidx.compose.material.icons.rounded.AccountCircle
@@ -23,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -58,7 +61,8 @@ fun StationSelectionScreen(modifier: Modifier = Modifier,
                            ) {
     // Datos extraídos de tu imagen
     val stations by viewModel.stations.collectAsState()
-
+    val loading by viewModel.loading.collectAsState()
+    val error by viewModel.error.collectAsState()
 //    val stations = listOf(
 //        StationData(
 //            name = "Estación Norte – Lote 1",
@@ -95,12 +99,52 @@ fun StationSelectionScreen(modifier: Modifier = Modifier,
         Spacer(modifier = Modifier.height(24.dp))
 
         // Título principal
-        Text(
-            text = "Seleccionar Estación",
-            color = PrimaryGreen,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.SemiBold
-        )
+//        Text(
+//            text = "Seleccionar Estación",
+//            color = PrimaryGreen,
+//            fontSize = 22.sp,
+//            fontWeight = FontWeight.SemiBold
+//        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+
+            Text(
+                text = "Seleccionar Estación",
+                color = PrimaryGreen,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+
+            IconButton(
+                enabled = !loading,
+                onClick = {
+                    viewModel.loadStations()
+                }
+            ) {
+
+                if (loading) {
+
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.dp,
+                        color = PrimaryGreen
+                    )
+
+                } else {
+
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Recargar estaciones",
+                        tint = PrimaryGreen
+                    )
+
+                }
+            }
+        }
+
 
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -114,17 +158,57 @@ fun StationSelectionScreen(modifier: Modifier = Modifier,
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Lista de tarjetas
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(bottom = 24.dp)
-        ) {
-            items(stations) { station ->
-                StationCard(
-                    station = station,
-                    onClick = {onStationClick(station)})
+        when {
+
+            loading -> {
+
+                LoadingStationsCard()
+            }
+
+            error != null -> {
+
+                ConnectionErrorCard(
+                    onRetry = {
+                        viewModel.loadStations()   // o refreshStations()
+                    }
+                )
+
+            }
+
+            else -> {
+
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(bottom = 24.dp)
+                ) {
+
+                    items(stations) { station ->
+
+                        StationCard(
+                            station = station,
+                            onClick = {
+                                viewModel.selectStation(station)
+                                onStationClick(station)
+                            }
+                        )
+
+                    }
+
+                }
+
             }
         }
+        // Lista de tarjetas
+//        LazyColumn(
+//            verticalArrangement = Arrangement.spacedBy(16.dp),
+//            contentPadding = PaddingValues(bottom = 24.dp)
+//        ) {
+//            items(stations) { station ->
+//                StationCard(
+//                    station = station,
+//                    onClick = {onStationClick(station)})
+//            }
+//        }
     }
 }
 
@@ -153,14 +237,14 @@ fun StationCard(station: StationResponse, onClick: () -> Unit) {
                 modifier = Modifier
                     .size(52.dp)
                     .clip(CircleShape)
-                    .background(if (true) LightIconBackground else BackgroundGray),
+                    .background(if (station.online == true) LightIconBackground else BackgroundGray),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    painter = painterResource(if (true) R.drawable.estacion_wifi else R.drawable.estacion_wifi_off),
+                    painter = painterResource(if (station.online == true) R.drawable.estacion_wifi else R.drawable.estacion_wifi_off),
                     //imageVector = if (station.isOnline) Icons.Rounded.AccountBox else Icons.Rounded.AccountCircle,
                     contentDescription = null,
-                    tint = if (true) PrimaryGreen else TextGray,
+                    tint = if (station.online == true) PrimaryGreen else TextGray,
                     modifier = Modifier.size(28.dp)
                 )
             }
@@ -219,12 +303,12 @@ fun StationCard(station: StationResponse, onClick: () -> Unit) {
                         modifier = Modifier
                             .size(8.dp)
                             .clip(CircleShape)
-                            .background(if (true) ActiveGreen else OfflineRed)
+                            .background(if (station.online == true) ActiveGreen else OfflineRed)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (true) "Operativo" else "Fuera de Línea",
-                        color = if (true) PrimaryGreen else OfflineRed,
+                        text = if (station.online == true) "Operativo" else "Fuera de Línea",
+                        color = if (station.online == true) PrimaryGreen else OfflineRed,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -257,5 +341,158 @@ fun formatRelativeTime(timestamp: Long?): String {
         diff < 3600 -> "Hace ${diff / 60} min"
         diff < 86400 -> "Hace ${diff / 3600} h"
         else -> "Hace ${diff / 86400} días"
+    }
+}
+
+@Composable
+fun ConnectionErrorCard(
+    onRetry: () -> Unit
+) {
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = Color.White
+        ),
+        border = BorderStroke(1.dp, CardBorderGray)
+    ) {
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+
+            Box(
+                modifier = Modifier
+                    .size(120.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFFFF1F1)),
+                contentAlignment = Alignment.Center
+            ) {
+
+                Icon(
+                    painter = painterResource(R.drawable.estacion_wifi_off),
+                    contentDescription = null,
+                    tint = OfflineRed,
+                    modifier = Modifier.size(58.dp)
+                )
+
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Text(
+                text = "Error de Conexión",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.Black
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = "No pudimos cargar los datos de las estaciones. Por favor, verifica tu conexión a internet o intenta de nuevo más tarde.",
+                textAlign = TextAlign.Center,
+                color = TextGray,
+                fontSize = 16.sp,
+                lineHeight = 24.sp
+            )
+
+            Spacer(modifier = Modifier.height(32.dp))
+
+            Button(
+                onClick = onRetry,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PrimaryGreen
+                )
+            ) {
+
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = null
+                )
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Text(
+                    "Reintentar",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+            }
+
+        }
+
+    }
+
+}
+
+@Composable
+fun LoadingStationsCard() {
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = Color.White
+        ),
+        border = BorderStroke(1.dp, CardBorderGray)
+    ) {
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 40.dp, horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+
+            CircularProgressIndicator(
+                color = ActiveGreen,
+                strokeWidth = 5.dp,
+                modifier = Modifier.size(72.dp)
+            )
+
+            Spacer(modifier = Modifier.height(32.dp))
+
+            Text(
+                text = "Buscando estaciones...",
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.Black
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = "Obteniendo lista de estaciones disponibles",
+                textAlign = TextAlign.Center,
+                color = TextGray,
+                fontSize = 18.sp,
+                lineHeight = 28.sp
+            )
+
+            //Spacer(modifier = Modifier.height(36.dp))
+
+//            LinearProgressIndicator(
+//                modifier = Modifier
+//                    .fillMaxWidth()
+//                    .height(5.dp)
+//                    .clip(RoundedCornerShape(50)),
+//                color = ActiveGreen,
+//                trackColor = Color(0xFFE5E5E5)
+//            )
+        }
     }
 }

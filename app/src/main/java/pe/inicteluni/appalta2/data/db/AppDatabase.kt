@@ -67,7 +67,7 @@ class AppDatabase(context: Context):
             is_verified
         ) VALUES (?, ?, ?, ?, ?, ?, ?)
         """.trimIndent(),
-                arrayOf(
+                arrayOf<Any?>(
                     "admin.palta2@inictel-uni.edu.pe",
                     passwordAdmin,
                     "admin",

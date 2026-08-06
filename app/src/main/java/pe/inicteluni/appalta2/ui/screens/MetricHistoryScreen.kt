@@ -1,4 +1,5 @@
 package pe.inicteluni.appalta2.ui.screens
+import android.annotation.SuppressLint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,6 +30,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pe.inicteluni.appalta2.R
+import pe.inicteluni.appalta2.network.SensorMeasurementHistoryItem
+import pe.inicteluni.appalta2.ui.components.SensorChart
+import pe.inicteluni.appalta2.ui.viewmodels.HistoryRange
+import pe.inicteluni.appalta2.ui.viewmodels.StationViewModel
 
 
 // --- ESTRUCTURA DE DATOS PARA LA PANTALLA DINÁMICA ---
@@ -44,7 +49,7 @@ data class MetricConfig(
 // --- REPOSITORIO FALSO DE CONFIGURACIONES (Mapeo por ID) ---
 fun getMetricConfig(metricId: String): MetricConfig {
     return when (metricId) {
-        "temp_amb" -> MetricConfig(
+        "ambient_temperature" -> MetricConfig(
             "Temp. Ambiental", "Fluctuación Térmica", "°C", R.drawable.icon_sol,
             Color(0xFFFF8A65), Color(0xFFFBE9E7),
             "26°C", Color(0xFFFFCCBC), Color(0xFFD84315),
@@ -52,7 +57,7 @@ fun getMetricConfig(metricId: String): MetricConfig {
             "18°C", Color(0xFFE3F2FD), Color(0xFF1565C0),
             listOf("22.4 °C" to "Hace 5 minutos", "21.8 °C" to "Hace 20 minutos", "20.5 °C" to "Hace 45 minutos")
         )
-        "humedad" -> MetricConfig(
+        "ambient_humidity" -> MetricConfig(
             "Humedad", "Fluctuación de Humedad", "% Humedad", R.drawable.ic_agua,
             Color(0xFF29B6F6), Color(0xFFE1F5FE),
             "65%", Color(0xFFBBDEFB), Color(0xFF0D47A1),
@@ -60,7 +65,7 @@ fun getMetricConfig(metricId: String): MetricConfig {
             "55%", Color(0xFFE3F2FD), Color(0xFF1565C0),
             listOf("60.5 %" to "Hace 5 minutos", "59.8 %" to "Hace 20 minutos", "62.1 %" to "Hace 45 minutos")
         )
-        "ph_suelo" -> MetricConfig(
+        "soil_ph" -> MetricConfig(
             "ph del Suelo", "Fluctuación de pH", "pH", R.drawable.icon_ph,
             Color(0xFF66BB6A), Color(0xFFE8F5E9),
             "6.5 pH", Color(0xFFC8E6C9), Color(0xFF2E7D32),
@@ -68,7 +73,7 @@ fun getMetricConfig(metricId: String): MetricConfig {
             "5.9 pH", Color(0xFFDCEDC8), Color(0xFF33691E),
             listOf("6.2 pH" to "Hace 5 minutos", "6.1 pH" to "Hace 20 minutos", "6.3 pH" to "Hace 45 minutos")
         )
-        "temp_suelo" -> MetricConfig(
+        "soil_temperature" -> MetricConfig(
             "Temp. Suelo", "Fluctuación Térmica (Suelo)", "°C", R.drawable.icon_temperature,
             Color(0xFF8D6E63), Color(0xFFEFEBE9),
             "20°C", Color(0xFFFFCCBC), Color(0xFFD84315),
@@ -76,7 +81,7 @@ fun getMetricConfig(metricId: String): MetricConfig {
             "16°C", Color(0xFF64B5F6), Color(0xFF0D47A1),
             listOf("18.2 °C" to "Hace 5 minutos", "17.9 °C" to "Hace 20 minutos", "18.5 °C" to "Hace 45 minutos")
         )
-        "presion" -> MetricConfig(
+        "atmospheric_pressure" -> MetricConfig(
             "Presion Atmosferica", "Fluctuación de Presión", "hPa", R.drawable.icon_pres,
             Color(0xFFAB47BC), Color(0xFFF3E5F5),
             "1016 hPa", Color(0xFFF3E5F5), Color(0xFF6A1B9A),
@@ -96,10 +101,38 @@ fun getMetricConfig(metricId: String): MetricConfig {
 }
 // --- PANTALLA PRINCIPAL DEL HISTORIAL ---
 
+@SuppressLint("DefaultLocale")
 @Composable
-fun MetricHistoryScreen(metricId: String, onBackClick : ()-> Unit){
+fun MetricHistoryScreen(metricId: String,
+                        viewModel: StationViewModel,
+                        onBackClick : ()-> Unit){
     val config = getMetricConfig(metricId)
     val PrimaryGreen = Color(0xFF00643C)
+
+    val history by viewModel.sensorHistory.collectAsState()
+    val measurements = history?.measurements ?: emptyList()
+    val historyRange by viewModel.historyRange.collectAsState()
+    val loading by viewModel.historyLoading.collectAsState()
+
+    val values = measurements.map { it.value }
+
+    val max = values.maxOrNull()
+
+    val min = values.minOrNull()
+
+    val avg =
+        if (values.isNotEmpty())
+            values.average()
+        else
+            null
+
+    LaunchedEffect(metricId) {
+        viewModel.changeHistoryRange(
+            sensorCode = metricId,
+            range = HistoryRange.HOURS_24
+        )
+    }
+
     Scaffold(
         containerColor = Color(0xFFF7F8F9),
         topBar = {
@@ -141,12 +174,44 @@ fun MetricHistoryScreen(metricId: String, onBackClick : ()-> Unit){
             ) {
                 Spacer(modifier = Modifier.height(16.dp))
                 // Selector de Tiempo (24h, 7d, 1m)
-                TimeSelector()
+                TimeSelector(
+                    selected = historyRange,
+                    onSelected = { range ->
+                        viewModel.changeHistoryRange(
+                            sensorCode = metricId,
+                            range = range
+                        )
+                    }
+                )
 
                 Spacer(modifier = Modifier.height(20.dp))
 
                 // Tarjeta del Gráfico
-                ChartCard(config)
+
+                val chartMeasurements =
+                    if (measurements.isEmpty()) {
+
+                        listOf(
+                            SensorMeasurementHistoryItem(
+                                timestamp = 0,
+                                value = 0.0
+                            )
+                        )
+
+                    } else {
+
+                        measurements
+
+                    }
+
+                SensorChart(
+                    measurements = chartMeasurements,
+                    themeColor = config.themeColor,
+                    unit = config.unit,
+                    range = historyRange
+                )
+
+                //ChartCard(measurements, config)
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -154,9 +219,15 @@ fun MetricHistoryScreen(metricId: String, onBackClick : ()-> Unit){
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ){
-                    StatCard(title = "MÁXIMO", value = config.maxVal, bg = config.maxBg, textCol = config.maxText, modifier = Modifier.weight(1f))
-                    StatCard(title = "PROMEDIO", value = config.avgVal, bg = config.avgBg, textCol = config.avgText, modifier = Modifier.weight(1f))
-                    StatCard(title = "MÍNIMO", value = config.minVal, bg = config.minBg, textCol = config.minText, modifier = Modifier.weight(1f))
+                    StatCard(title = "MÁXIMO", value = max?.let {
+                        String.format("%.1f%s", it, config.unit)
+                    } ?: "--", bg = config.maxBg, textCol = config.maxText, modifier = Modifier.weight(1f))
+                    StatCard(title = "PROMEDIO", value = avg?.let {
+                        String.format("%.1f%s", it, config.unit)
+                    } ?: "--", bg = config.avgBg, textCol = config.avgText, modifier = Modifier.weight(1f))
+                    StatCard(title = "MÍNIMO", value = min?.let {
+                        String.format("%.1f%s", it, config.unit)
+                    } ?: "--", bg = config.minBg, textCol = config.minText, modifier = Modifier.weight(1f))
                 }
                 Spacer(modifier = Modifier.height(24.dp))
 
@@ -170,10 +241,31 @@ fun MetricHistoryScreen(metricId: String, onBackClick : ()-> Unit){
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Lista de Lecturas Recientes
-                config.readings.forEach { reading ->
-                    ReadingItemCard(config, value = reading.first, time = reading.second)
-                    Spacer(modifier = Modifier.height(12.dp))
-                }
+
+                measurements
+                    .sortedByDescending { it.timestamp }
+                    .take(20)
+                    .forEach {
+
+                        ReadingItemCard(
+
+                            config = config,
+
+                            value =
+                                "${it.value} ${config.unit}",
+
+                            time =
+                                formatRelativeTime(it.timestamp)
+
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                    }
+//                config.readings.forEach { reading ->
+//                    ReadingItemCard(config, value = reading.first, time = reading.second)
+//                    Spacer(modifier = Modifier.height(12.dp))
+//                }
 
                 Spacer(modifier = Modifier.height(32.dp))
             }
@@ -181,11 +273,16 @@ fun MetricHistoryScreen(metricId: String, onBackClick : ()-> Unit){
 }
 
 @Composable
-fun TimeSelector(){
-    val options = listOf("24h", "7d", "1m")
+fun TimeSelector(
+    selected: HistoryRange,
+    onSelected: (HistoryRange) -> Unit){
+    val options = listOf(
+        HistoryRange.HOURS_24,
+        HistoryRange.DAYS_7,
+        HistoryRange.MONTH_1
+    )
     val PrimaryGreen = Color(0xFF00643C)
     // Variable de estado que recuerda la opción seleccionada (por defecto "24h")
-    var selectedOption by remember { mutableStateOf(options[0]) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -194,19 +291,24 @@ fun TimeSelector(){
         horizontalArrangement = Arrangement.SpaceBetween
     ){
         options.forEach { option ->
-            val isSelected = selectedOption == option
+            val isSelected = option == selected
+            val text = when (option) {
+                HistoryRange.HOURS_24 -> "24h"
+                HistoryRange.DAYS_7 -> "7d"
+                HistoryRange.MONTH_1 -> "1m"
+            }
             Box(
                 modifier = Modifier
                     .weight(1f)
                     // Hacemos el clip ANTES del background y clickable para que el efecto de toque no se salga de los bordes curvos
                     .clip(RoundedCornerShape(8.dp))
                     .background(if (isSelected) PrimaryGreen else Color.Transparent)
-                    .clickable { selectedOption = option } // <-- AQUÍ SE REALIZA EL CAMBIO AL HACER CLIC
+                    .clickable { onSelected(option) } // <-- AQUÍ SE REALIZA EL CAMBIO AL HACER CLIC
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = option,
+                    text = text,
                     color = if (isSelected) Color.White else Color.Gray,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                 )
@@ -216,7 +318,10 @@ fun TimeSelector(){
 }
 
 @Composable
-fun ChartCard(config: MetricConfig){
+fun ChartCard(measurements : List<SensorMeasurementHistoryItem>,
+              config: MetricConfig){
+
+
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = Color.White,
@@ -242,7 +347,9 @@ fun ChartCard(config: MetricConfig){
             Spacer(modifier = Modifier.height(24.dp))
             // Gráfico Curvo Generado Dinámicamente
             Box(modifier = Modifier.fillMaxWidth().height(140.dp)){
-                CurvedLineChart(themeColor = config.themeColor)
+                CurvedLineChart(
+                    values = measurements,
+                    themeColor = config.themeColor)
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -252,18 +359,71 @@ fun ChartCard(config: MetricConfig){
 }
 
 @Composable
-fun CurvedLineChart(themeColor: Color){
-    Canvas(modifier = Modifier.fillMaxSize()){
-        val width = size.width
-        val height = size.height
+fun CurvedLineChart(
+    values: List<SensorMeasurementHistoryItem>,
+    themeColor: Color){
 
-        val path = Path().apply {
-            moveTo(0f, height * 0.7f)
-            // Curvas suaves para simular la imagen
-            cubicTo(width * 0.2f, height * 0.6f, width * 0.3f, height * 0.9f, width * 0.5f, height * 0.5f)
-            cubicTo(width * 0.7f, height * 0.1f, width * 0.8f, height * 0.8f, width, height * 0.4f)
+
+
+    Canvas(modifier = Modifier.fillMaxSize()){
+
+        val max =
+            values.maxOfOrNull { it.value } ?: 0.0
+
+        val min =
+            values.minOfOrNull { it.value } ?: 0.0
+
+        val range =
+            (max - min).takeIf { it > 0 }
+                ?: 1.0
+
+        val points =
+            values.mapIndexed { index, item ->
+
+                val denominator = (values.size - 1).coerceAtLeast(1)
+
+                val x =
+                    index.toFloat() /
+                            denominator *
+                            size.width
+
+                val topPadding = 20f
+                val bottomPadding = 20f
+
+                val usableHeight = size.height - topPadding - bottomPadding
+
+                val y =
+                    topPadding +
+                            usableHeight -
+                            (((item.value - min) / range).toFloat() * usableHeight)
+
+                Offset(x, y)
+
+            }
+        val path = Path()
+
+        points.forEachIndexed { index, point ->
+
+            if (index == 0)
+
+                path.moveTo(point.x, point.y)
+
+            else
+
+                path.lineTo(point.x, point.y)
+
         }
 
+        val width = size.width
+        val height = size.height
+//
+//        val path = Path().apply {
+//            moveTo(0f, height * 0.7f)
+//            // Curvas suaves para simular la imagen
+//            cubicTo(width * 0.2f, height * 0.6f, width * 0.3f, height * 0.9f, width * 0.5f, height * 0.5f)
+//            cubicTo(width * 0.7f, height * 0.1f, width * 0.8f, height * 0.8f, width, height * 0.4f)
+//        }
+//
         val fillPath = Path().apply {
             addPath(path)
             lineTo(width, height)
