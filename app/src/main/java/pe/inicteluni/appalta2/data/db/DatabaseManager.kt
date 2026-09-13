@@ -3,6 +3,8 @@ package pe.inicteluni.appalta2.data.db
 import android.content.Context
 import android.content.ContentValues
 import android.provider.ContactsContract.CommonDataKinds.Email
+import androidx.core.database.getStringOrNull
+import com.google.android.play.core.assetpacks.cu
 import pe.inicteluni.appalta2.data.models.DiagnoseClass
 import pe.inicteluni.appalta2.data.models.Diagnostico
 import pe.inicteluni.appalta2.data.models.User
@@ -163,7 +165,14 @@ class DatabaseManager(context: Context){
                     id = cursor.getLong(cursor.getColumnIndexOrThrow("id_clase")),
                     idModelClass = cursor.getInt(cursor.getColumnIndexOrThrow("id_clase_modelo")),
                     name = cursor.getString(cursor.getColumnIndexOrThrow("nombre")),
-                    description = cursor.getString(cursor.getColumnIndexOrThrow("descripcion"))
+                    description = cursor.getString(cursor.getColumnIndexOrThrow("descripcion")),
+                    pest_taxonomy = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("pest_taxonomy")),
+                    titulo_recomendacion_1 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("titulo_recomendacion_1")),
+                    recomendacion_1 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("recomendacion_1")),
+                    titulo_recomendacion_2 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("titulo_recomendacion_2")),
+                    recomendacion_2 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("recomendacion_2")),
+                    titulo_recomendacion_3 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("titulo_recomendacion_3")),
+                    recomendacion_3 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("recomendacion_3"))
                 )
                 list.add(diagnoseClass)
             } while (cursor.moveToNext())

@@ -333,7 +333,7 @@ fun MapSectionCard(
 //                        }
 //                    }
 //                )
-                var pulseAnimator: ValueAnimator? = null
+                var pulseAnimator by remember { mutableStateOf<ValueAnimator?>(null) }
 
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
@@ -370,22 +370,27 @@ fun MapSectionCard(
                                     style.addLayer(dotLayer)
 
                                     // 4. Crear la animación de latido infinito
+                                    // Guardamos el animador en la variable de estado
                                     pulseAnimator = ValueAnimator.ofFloat(8f, 25f).apply {
-                                        duration = 1500 // 1.5 segundos por latido
+                                        duration = 1500
                                         repeatCount = ValueAnimator.INFINITE
                                         repeatMode = ValueAnimator.RESTART
 
                                         addUpdateListener { animator ->
-                                            val currentRadius = animator.animatedValue as Float
-                                            // Calcular opacidad: se desvanece a medida que se hace más grande
-                                            val currentOpacity = 1f - ((currentRadius - 8f) / 17f)
+                                            // 2. LA SOLUCIÓN: Validar que el estilo siga vivo antes de tocarlo
+                                            if (style!= null && style.isFullyLoaded) {
+                                                val currentRadius = animator.animatedValue as Float
+                                                val currentOpacity = 1f - ((currentRadius - 8f) / 17f)
 
-                                            // Actualizar la capa en el mapa en tiempo real
-                                            val layer = style.getLayerAs<CircleLayer>(pulseLayerId)
-                                            layer?.setProperties(
-                                                PropertyFactory.circleRadius(currentRadius),
-                                                PropertyFactory.circleOpacity(currentOpacity)
-                                            )
+                                                val layer = style.getLayerAs<CircleLayer>(pulseLayerId)
+                                                layer?.setProperties(
+                                                    PropertyFactory.circleRadius(currentRadius),
+                                                    PropertyFactory.circleOpacity(currentOpacity)
+                                                )
+                                            } else {
+                                                // Si el mapa se está destruyendo o recargando, paramos este animador
+                                                animator.cancel()
+                                            }
                                         }
                                         start()
                                     }

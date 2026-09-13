@@ -19,6 +19,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -177,12 +178,16 @@ fun StationSelectionScreen(modifier: Modifier = Modifier,
 
             else -> {
 
+                val sortedStations = remember(stations) {
+                    stations.sortedByDescending { it.online == true }
+                }
+
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     contentPadding = PaddingValues(bottom = 24.dp)
                 ) {
 
-                    items(stations) { station ->
+                    items(sortedStations ) { station ->
 
                         StationCard(
                             station = station,
@@ -255,7 +260,7 @@ fun StationCard(station: StationResponse, onClick: () -> Unit) {
             Column(modifier = Modifier.weight(1f)) {
                 // Nombre de la Estación
                 Text(
-                    text = station.station_code,
+                    text = station.name,
                     color = Color.Black,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold

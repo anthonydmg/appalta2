@@ -15,18 +15,26 @@ class AppDatabase(context: Context):
                         id_clase INTEGER PRIMARY KEY AUTOINCREMENT,
                         id_clase_modelo INTEGER NOT NULL,
                         nombre TEXT NOT NULL,
-                        descripcion TEXT
+                        pest_taxonomy TEXT,
+                        descripcion TEXT,
+                        titulo_recomendacion_1 TEXT,
+                        recomendacion_1 TEXT,
+                        titulo_recomendacion_2 TEXT,
+                        recomendacion_2 TEXT,
+                        titulo_recomendacion_3 TEXT,
+                        recomendacion_3 TEXT
                     )
                 """.trimIndent()
         )
 
         // Insertar registros por defecto en la tabla Clase
-        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, descripcion) VALUES (0,'Hoja con plaga de Arañita Roja', 'El haz de la hoja de palta presenta signos de daño por plaga de Arañita Roja')")
-        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, descripcion) VALUES (1,'Hoja con plaga de Mosca Blanca', 'El haz de la hoja de palta presenta rastros de daño por plaga de Mosca Blanca')")
-        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, descripcion) VALUES (2,'Hoja con plaga de Mosca Blanca', 'El envés de la hoja de palta presenta rastros de daño por plaga de Mosca Blanca')")
-        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, descripcion) VALUES (3,'Hoja con plaga de Queresas', 'El envés de la hoja de palta presenta plagas de Queresas')")
-        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, descripcion) VALUES (4,'Hoja Saludable', 'El envés de la hoja de palta se encuentra en buen estado, libre de plagas y enfermedades.')")
-        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, descripcion) VALUES (5,'Hoja Saludable', 'El haz de la hoja de palta se encuentra en buen estado, libre de plagas y enfermedades.')")
+        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, pest_taxonomy, descripcion, titulo_recomendacion_1, recomendacion_1, titulo_recomendacion_2, recomendacion_2, titulo_recomendacion_3, recomendacion_3) VALUES (0,'Hoja Saludable',NULL, 'El haz de la hoja de palta se encuentra en buen estado, libre de plagas y daños foliares.', NULL, NULL, NULL, NULL, NULL, NULL)")
+        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, pest_taxonomy, descripcion, titulo_recomendacion_1, recomendacion_1, titulo_recomendacion_2, recomendacion_2, titulo_recomendacion_3, recomendacion_3) VALUES (1,'Hoja con Bronciado Foliar por Arañita Roja','Oligonychus punicae', 'El haz de la hoja de palta presenta signos de bronceado foliar lo cual es causado por plaga de Arañita Roja', 'Controla el polvo', 'Riega los caminos y lava el follaje, ya que el polvo acumulado favorece la multiplicación de esta plaga.', 'Evita el estrés', 'Mantén un riego adecuado y una fertilización balanceada en tus plantas.', 'Monitoreo', 'Revisa constantemente el haz de las hojas maduras, prestando especial atención durante periodos secos y cálidos.')")
+        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, pest_taxonomy, descripcion, titulo_recomendacion_1, recomendacion_1, titulo_recomendacion_2, recomendacion_2, titulo_recomendacion_3, recomendacion_3) VALUES (2,'Hoja con Punteado Cloritico por Mosca Blanca','Aleuropleurocelus sp.', 'El haz de la hoja presenta punteado clorótico ocasionado por la succión de savia por parte de la mosca blanca. Este daño se manifiesta como pequeñas manchas amarillentas distribuidas sobre la superficie foliar y puede afectar la capacidad fotosintética de la planta.','Mejora la ventilación', 'Realiza podas para airear la copa del árbol y elimina las malezas que sirven como refugio.', 'Lavados a presión', 'Utiliza lavados mecánicos para limpiar la mielecilla y reducir la fumagina.', 'Monitoreo', 'Inspecciona regularmente los brotes, flores y hojas tiernas para detectar los focos iniciales de infestación.')")
+        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, pest_taxonomy, descripcion, titulo_recomendacion_1, recomendacion_1, titulo_recomendacion_2, recomendacion_2, titulo_recomendacion_3, recomendacion_3) VALUES (3,'Hoja con Plaga de Queresas','Fiorinia sp.', 'El haz de la hoja presenta una infestación de queresas (Fiorinia sp.), insectos que se alimentan de la savia y provocan debilitamiento de los tejidos foliares.', 'Podas sanitarias', 'Elimina las ramas muy infestadas para mejorar la ventilación, ya que las queresas prefieren zonas internas y protegidas de la copa.', 'Manejo preventivo', 'Controla la presencia de hormigas, reduce el polvo y considera el uso preventivo de aceites agrícolas con buena cobertura.', 'Monitoreo', 'Revisa frutos, hojas y ramillas internas, buscando especialmente las \"ninfas móviles\" para aplicar un control oportuno.')")
+        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, pest_taxonomy, descripcion, titulo_recomendacion_1, recomendacion_1, titulo_recomendacion_2, recomendacion_2, titulo_recomendacion_3, recomendacion_3) VALUES (4,'Hoja Saludable',NULL, 'El enves de la hoja de palta se encuentra en buen estado, libre de plagas y enfermedades.', NULL, NULL, NULL, NULL, NULL, NULL)")
+        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, pest_taxonomy, descripcion, titulo_recomendacion_1, recomendacion_1, titulo_recomendacion_2, recomendacion_2, titulo_recomendacion_3, recomendacion_3) VALUES (5,'Hoja con plaga de Mosca Blanca', NULL, 'El enves de la hoja de palta presenta rastros de daño por plaga de Mosca Blanca', NULL, NULL, NULL, NULL, NULL, NULL)")
+        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, pest_taxonomy, descripcion, titulo_recomendacion_1, recomendacion_1, titulo_recomendacion_2, recomendacion_2, titulo_recomendacion_3, recomendacion_3) VALUES (6,'Hoja con plaga de Queresas', NULL, 'El enves de la hoja de palta presenta plagas de Queresas', NULL, NULL, NULL, NULL, NULL, NULL)")
 
         // Tabla Imagen
         db.execSQL(
@@ -114,7 +122,7 @@ class AppDatabase(context: Context):
 
     companion object {
         const val DATABASE_NAME = "app_database.db"
-        const val DATABASE_VERSION = 15
+        const val DATABASE_VERSION = 27
 
     }
 }

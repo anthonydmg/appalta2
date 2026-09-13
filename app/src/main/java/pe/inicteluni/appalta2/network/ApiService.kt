@@ -48,6 +48,7 @@ data class SensorMeasurementResponse(
 
 data class StationResponse(
     val station_code: String,
+    val name: String,
     val measurement_timestamp: Long?,
     val online: Boolean?,
     val latitude: Double?,

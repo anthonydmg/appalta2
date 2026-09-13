@@ -72,13 +72,17 @@ import pe.inicteluni.appalta2.ui.theme.GreenPrimary
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.content.ContentResolver
+import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import pe.inicteluni.appalta2.ml.LeafDamageClassifier
+import pe.inicteluni.appalta2.ml.LeafMTDamageClassifier
 import pe.inicteluni.appalta2.ml.LeafSegmenter
 import pe.inicteluni.appalta2.ui.components.ScanningOverlay
 import pe.inicteluni.appalta2.ui.viewmodels.UserViewModel
+import java.io.File
+import java.io.FileOutputStream
 
 @Composable
 fun CameraPreviewScreen(
@@ -94,6 +98,12 @@ fun CameraPreviewScreen(
 
     val segmenter: LeafSegmenter = remember {
         LeafSegmenter(
+            context = context
+        )
+    }
+
+    val mtDamageClassifier: LeafMTDamageClassifier = remember {
+        LeafMTDamageClassifier(
             context = context
         )
     }
@@ -185,7 +195,116 @@ fun CameraPreviewScreen(
 //        return Pair("Mosca", 0.75f)
 //    }
 
+
+    suspend fun copyImageToInternalStorage(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
+        try {
+            val contentResolver = context.contentResolver
+            val inputStream = contentResolver.openInputStream(uri) ?: return@withContext null
+
+            // Creamos un nombre único para la captura de la hoja
+            val fileName = "diagnostico_hoja_${System.currentTimeMillis()}.jpg"
+
+            // Lo guardamos en el directorio interno de la app (filesDir)
+            val file = File(context.filesDir, fileName)
+            val outputStream = FileOutputStream(file)
+
+            inputStream.copyTo(outputStream)
+
+            inputStream.close()
+            outputStream.close()
+
+            // Retornamos la URI del nuevo archivo interno como String
+            return@withContext Uri.fromFile(file).toString()
+
+        } catch (e: Exception) {
+            Log.e("Storage", "Error copiando imagen al almacenamiento interno", e)
+            return@withContext null
+        }
+    }
+
     fun processAndAnalyzeImage(bitmap: Bitmap, uri: Uri) {
+        // 1. Configurar UI inicial
+        capturedBitmap = bitmap
+        segmentationMask = null
+        isProcessing = true
+
+        scope.launch {
+            try {
+                // 2. INFERENCIA MULTITAREA (Un solo pase por el modelo LiteRT)
+                // Aquí adentro es donde se hace el Letterboxing, el ByteBuffer CHW y se llama al intérprete
+                val resultado = withContext(Dispatchers.Default) {
+                    mtDamageClassifier.analyze(bitmap)
+                }
+
+                // 3. VALIDAR RESULTADOS
+                if (resultado?.mascaraBitmap == null) {
+                    isProcessing = false
+                    capturedBitmap = null
+                    Toast.makeText(context, "No se detectó tejido foliar válido.", Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+
+                // 4. MOSTRAR RESALTADO VERDE (Highlight) en la UI
+                segmentationMask = resultado.mascaraBitmap
+                delay(1500) // Pausa estética para el usuario
+
+                // 5. GUARDAR EN BD Y NAVEGAR
+                val current_date = System.currentTimeMillis()
+
+                // Copiamos la imagen al directorio seguro de la app
+                val permanentUriString = copyImageToInternalStorage(context, uri)
+                    ?: uri.toString() // Fallback a la original por si algo falla
+
+                val id_image_db = dbManager.insertImage(
+                    file_path = permanentUriString, //uri.toString(),
+                    creation_date = current_date
+                )
+
+                // Manejo Multi-Etiqueta: Guardamos cada danio detectado
+                if (resultado.states.isNotEmpty()) {
+                    var idModelClassPrincipal = 0 // Para enviar a la siguiente pantalla
+
+                    resultado.states.forEach { (predId, predScore) ->
+                        val found = diagnoses_class.getOrNull(predId)
+                        if (found != null) {
+                            idModelClassPrincipal = found.idModelClass
+
+                            dbManager.insertDiagnosis(
+                                creation_date = current_date,
+                                id_image = id_image_db,
+                                id_class = found.id,
+                                probability = predScore,
+                                id_user = user_id
+                            )
+                        }
+                    }
+
+                    // 6. NAVEGAR (Usamos la clase de mayor probabilidad para la ruta)
+                    val encodedUri = Uri.encode(uri.toString())
+
+                    isProcessing = false
+                    capturedBitmap = null
+                    segmentationMask = null
+
+                    navController.navigate("photoPreview/$encodedUri/$idModelClassPrincipal")
+
+                } else {
+                    // Si la lista está vacía, la red predijo la clase 0 (Sana)
+                    isProcessing = false
+                    Toast.makeText(context, "Hoja Sana. No se detectaron patologías.", Toast.LENGTH_SHORT).show()
+                }
+
+            } catch (e: Exception) {
+                isProcessing = false
+                capturedBitmap = null
+                segmentationMask = null
+                Log.e("Error", "Error procesando: ${e.message}")
+                Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    fun processAndAnalyzeImageV1(bitmap: Bitmap, uri: Uri) {
         // 1. Configurar UI inicial: Mostrar imagen estática y activar "Escaner"
         capturedBitmap = bitmap
         segmentationMask = null // Limpiar máscara anterior
@@ -212,7 +331,7 @@ fun CameraPreviewScreen(
                 segmentationMask = segmentedResult // Esto activa el Image con ColorFilter en la UI
 
                 // Pausa estética para que el usuario vea qué se detectó
-                delay(1500)
+                delay(1000)
 
                 // 5. CLASIFICAR (Usando la imagen recortada)
                 val (predId, predScore) = try {

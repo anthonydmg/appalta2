@@ -12,7 +12,8 @@ import pe.inicteluni.appalta2.network.StationResponse
 enum class HistoryRange {
     HOURS_24,
     DAYS_7,
-    MONTH_1
+    MONTH_1,
+    MONTH_2,
 }
 
 class StationViewModel(
@@ -190,6 +191,9 @@ class StationViewModel(
 
             HistoryRange.MONTH_1 ->
                 endTime - 30 * 24 * 60 * 60
+
+            HistoryRange.MONTH_2 ->
+                endTime - 60 * 24 * 60 * 60
         }
 
         loadSensorHistory(

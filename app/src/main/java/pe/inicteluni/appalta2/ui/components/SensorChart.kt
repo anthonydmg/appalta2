@@ -27,6 +27,8 @@ import com.patrykandpatrick.vico.compose.cartesian.data.columnModel
 import com.patrykandpatrick.vico.compose.common.component.rememberTextComponent
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
+import com.patrykandpatrick.vico.compose.cartesian.Zoom
+import com.patrykandpatrick.vico.compose.cartesian.rememberVicoZoomState
 import pe.inicteluni.appalta2.ui.viewmodels.HistoryRange
 
 import java.text.SimpleDateFormat
@@ -81,6 +83,19 @@ fun SensorChart(
 
     LaunchedEffect(measurements) {
 
+        if (measurements.isNotEmpty()) {
+            val minTime = measurements.minOf { it.timestamp }
+            val maxTime = measurements.maxOf { it.timestamp }
+            val diffSeconds = maxTime - minTime
+            val diffHours = diffSeconds / 3600.0
+
+            android.util.Log.d("SensorChartDebug", "Total de mediciones: ${measurements.size}")
+            android.util.Log.d("SensorChartDebug", "Primer timestamp: $minTime | Último timestamp: $maxTime")
+            android.util.Log.d("SensorChartDebug", "Rango de tiempo cubierto: ~${String.format("%.2f", diffHours)} horas")
+        } else {
+            android.util.Log.d("SensorChartDebug", "La lista de mediciones está vacía.")
+        }
+
         modelProducer.runTransaction {
 
             lineModel {
@@ -110,8 +125,9 @@ fun SensorChart(
 
         val pattern = when (range) {
             HistoryRange.HOURS_24 -> "HH:mm"
-            HistoryRange.DAYS_7 -> "dd MMM HH:mm"
-            HistoryRange.MONTH_1 -> "dd MMM HH:mm"
+            HistoryRange.DAYS_7 -> "dd/MM HH:mm"     // Hora cerrada, ej: "mié 3, 14h"
+            HistoryRange.MONTH_1 -> "dd/MM HH'h'"
+            HistoryRange.MONTH_2 -> "dd/MM HH'h'"
         }
 
         val sdf = SimpleDateFormat(
@@ -124,6 +140,16 @@ fun SensorChart(
             sdf.format(Date(value.toLong() * 1000))
         }
     }
+
+    val xSpacing = remember(range) {
+        when (range) {
+            HistoryRange.HOURS_24 -> 4 * 3600 // 4 horas en segundos
+            HistoryRange.DAYS_7 -> 24 * 3600  // 24 horas (1 día)
+            HistoryRange.MONTH_1 -> 5 * 24 * 3600 // 5 días
+            HistoryRange.MONTH_2 -> 10 * 24 * 3600 // 10 días
+        }
+    }
+
 
     CartesianChartHost(
 
@@ -140,7 +166,16 @@ fun SensorChart(
 
             bottomAxis = HorizontalAxis.rememberBottom(
                 label = axisLabel,
-                valueFormatter = bottomFormatter
+                valueFormatter = bottomFormatter,
+                // Inclinamos el texto 45 o 90 grados para que no choque
+                labelRotationDegrees = 45f,
+                // Usamos itemPlacer para forzar la separación temporal
+                itemPlacer = remember(xSpacing) {
+                    HorizontalAxis.ItemPlacer.aligned(
+                        //spacing = { xSpacing }, // <--- AQUÍ ESTÁ LA MAGIA,
+                        addExtremeLabelPadding = true
+                    )
+                }
 
             )
 
@@ -149,13 +184,15 @@ fun SensorChart(
         modelProducer = modelProducer,
 
         modifier = modifier,
-
-        scrollState =
-            rememberVicoScrollState(
-
-                initialScroll = Scroll.Absolute.End
-
-            )
+        zoomState = rememberVicoZoomState(
+            initialZoom = Zoom.Content
+        )
+//        scrollState =
+//            rememberVicoScrollState(
+//
+//                initialScroll = Scroll.Absolute.End
+//
+//            )
 
     )
 

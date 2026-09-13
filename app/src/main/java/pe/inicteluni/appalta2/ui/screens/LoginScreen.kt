@@ -83,7 +83,7 @@ fun LoginScreen(
         }
 
         is AuthState.Error -> {
-            Toast.makeText(context, s.message, Toast.LENGTH_SHORT).show()
+            //Toast.makeText(context, s.message, Toast.LENGTH_SHORT).show()
             if (s.message == "UNVERIFIED") {
                 showUnverifiedDialog = true
             } else if (s.message == "INVALID_CREDENTIALS") {

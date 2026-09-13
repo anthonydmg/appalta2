@@ -58,7 +58,7 @@ fun getMetricConfig(metricId: String): MetricConfig {
             listOf("22.4 °C" to "Hace 5 minutos", "21.8 °C" to "Hace 20 minutos", "20.5 °C" to "Hace 45 minutos")
         )
         "ambient_humidity" -> MetricConfig(
-            "Humedad", "Fluctuación de Humedad", "% Humedad", R.drawable.ic_agua,
+            "Humedad", "Fluctuación de Humedad", "%", R.drawable.ic_agua,
             Color(0xFF29B6F6), Color(0xFFE1F5FE),
             "65%", Color(0xFFBBDEFB), Color(0xFF0D47A1),
             "60%", Color(0xFFEEEEEE), Color(0xFF424242),
@@ -213,7 +213,7 @@ fun MetricHistoryScreen(metricId: String,
 
                 //ChartCard(measurements, config)
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -279,7 +279,7 @@ fun TimeSelector(
     val options = listOf(
         HistoryRange.HOURS_24,
         HistoryRange.DAYS_7,
-        HistoryRange.MONTH_1
+        HistoryRange.MONTH_2
     )
     val PrimaryGreen = Color(0xFF00643C)
     // Variable de estado que recuerda la opción seleccionada (por defecto "24h")
@@ -296,6 +296,7 @@ fun TimeSelector(
                 HistoryRange.HOURS_24 -> "24h"
                 HistoryRange.DAYS_7 -> "7d"
                 HistoryRange.MONTH_1 -> "1m"
+                HistoryRange.MONTH_2-> "2m"
             }
             Box(
                 modifier = Modifier
@@ -361,75 +362,69 @@ fun ChartCard(measurements : List<SensorMeasurementHistoryItem>,
 @Composable
 fun CurvedLineChart(
     values: List<SensorMeasurementHistoryItem>,
-    themeColor: Color){
+    themeColor: Color
+) {
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        if (size.width <= 0f || size.height <= 0f) return@Canvas
+        if (values.isEmpty()) return@Canvas
 
+        // Si solo hay un punto, evitamos divisiones por cero
+        if (values.size == 1) {
+            val y = size.height / 2f
+            drawCircle(color = themeColor, radius = 6f, center = Offset(size.width / 2f, y))
+            return@Canvas
+        }
 
+        // 1. Obtener valores mínimos y máximos para el Eje Y (Valores de la métrica)
+        val maxVal = values.maxOfOrNull { it.value } ?: 0.0
+        val minVal = values.minOfOrNull { it.value } ?: 0.0
+        val valRange = (maxVal - minVal).takeIf { it > 0.0 } ?: 1.0
 
-    Canvas(modifier = Modifier.fillMaxSize()){
+        // 2. Obtener el rango de tiempo real para el Eje X (Timestamps)
+        val minTime = values.minOfOrNull { it.timestamp } ?: 0L
+        val maxTime = values.maxOfOrNull { it.timestamp } ?: 1L
+        val timeRange = (maxTime - minTime).toFloat()
 
-        val max =
-            values.maxOfOrNull { it.value } ?: 0.0
-
-        val min =
-            values.minOfOrNull { it.value } ?: 0.0
-
-        val range =
-            (max - min).takeIf { it > 0 }
-                ?: 1.0
-
-        val points =
-            values.mapIndexed { index, item ->
-
+        // 3. Mapear los puntos usando el timestamp real en lugar del índice
+        val points = values.map { item ->
+            val x = if (timeRange > 0f) {
+                // Posición proporcional basada en el tiempo transcurrido
+                ((item.timestamp - minTime).toFloat() / timeRange) * size.width
+            } else {
+                // Fallback por si todos tienen el mismo timestamp
+                val index = values.indexOf(item)
                 val denominator = (values.size - 1).coerceAtLeast(1)
-
-                val x =
-                    index.toFloat() /
-                            denominator *
-                            size.width
-
-                val topPadding = 20f
-                val bottomPadding = 20f
-
-                val usableHeight = size.height - topPadding - bottomPadding
-
-                val y =
-                    topPadding +
-                            usableHeight -
-                            (((item.value - min) / range).toFloat() * usableHeight)
-
-                Offset(x, y)
-
+                index.toFloat() / denominator * size.width
             }
+
+            val topPadding = 20f
+            val bottomPadding = 20f
+            val usableHeight = size.height - topPadding - bottomPadding
+
+            val y = topPadding + usableHeight - (((item.value - minVal) / valRange).toFloat() * usableHeight)
+
+            Offset(x, y)
+        }
+
         val path = Path()
-
         points.forEachIndexed { index, point ->
-
-            if (index == 0)
-
+            if (index == 0) {
                 path.moveTo(point.x, point.y)
-
-            else
-
+            } else {
                 path.lineTo(point.x, point.y)
-
+            }
         }
 
         val width = size.width
         val height = size.height
-//
-//        val path = Path().apply {
-//            moveTo(0f, height * 0.7f)
-//            // Curvas suaves para simular la imagen
-//            cubicTo(width * 0.2f, height * 0.6f, width * 0.3f, height * 0.9f, width * 0.5f, height * 0.5f)
-//            cubicTo(width * 0.7f, height * 0.1f, width * 0.8f, height * 0.8f, width, height * 0.4f)
-//        }
-//
+
         val fillPath = Path().apply {
             addPath(path)
             lineTo(width, height)
             lineTo(0f, height)
             close()
         }
+
         drawPath(
             path = fillPath,
             brush = Brush.verticalGradient(
@@ -439,7 +434,6 @@ fun CurvedLineChart(
             )
         )
 
-        // 2. Dibujar la línea principal
         drawPath(
             path = path,
             color = themeColor,
