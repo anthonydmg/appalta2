@@ -246,7 +246,7 @@ fun CameraPreviewScreen(
 
                 // 4. MOSTRAR RESALTADO VERDE (Highlight) en la UI
                 segmentationMask = resultado.mascaraBitmap
-                delay(1500) // Pausa estética para el usuario
+                delay(1000) // Pausa estética para el usuario
 
                 // 5. GUARDAR EN BD Y NAVEGAR
                 val current_date = System.currentTimeMillis()
@@ -262,6 +262,15 @@ fun CameraPreviewScreen(
 
                 // Manejo Multi-Etiqueta: Guardamos cada danio detectado
                 if (resultado.states.isNotEmpty()) {
+
+                    // A. CREAMOS EL DIAGNÓSTICO BASE (Una sola vez)
+                    val id_diagnostico = dbManager.insertDiagnosis(
+                        creation_date = current_date,
+                        id_image = id_image_db,
+                        id_user = user_id
+                    )
+
+
                     var idModelClassPrincipal = 0 // Para enviar a la siguiente pantalla
 
                     resultado.states.forEach { (predId, predScore) ->
@@ -269,12 +278,10 @@ fun CameraPreviewScreen(
                         if (found != null) {
                             idModelClassPrincipal = found.idModelClass
 
-                            dbManager.insertDiagnosis(
-                                creation_date = current_date,
-                                id_image = id_image_db,
-                                id_class = found.id,
-                                probability = predScore,
-                                id_user = user_id
+                            dbManager.insertSintomaDetectado(
+                                id_diagnostico = id_diagnostico,
+                                id_clase = found.id, // Asegúrate de que este sea el ID de la tabla clase_diagnostico
+                                probabilidad = predScore
                             )
                         }
                     }
@@ -286,7 +293,7 @@ fun CameraPreviewScreen(
                     capturedBitmap = null
                     segmentationMask = null
 
-                    navController.navigate("photoPreview/$encodedUri/$idModelClassPrincipal")
+                    navController.navigate("photoPreview/$encodedUri/$id_diagnostico")
 
                 } else {
                     // Si la lista está vacía, la red predijo la clase 0 (Sana)
@@ -358,8 +365,6 @@ fun CameraPreviewScreen(
                     dbManager.insertDiagnosis(
                         creation_date = current_date,
                         id_image = id_image_db,
-                        id_class = id_class,
-                        probability = predScore,
                         id_user = user_id
                     )
 

@@ -398,7 +398,7 @@ fun MapSectionCard(
                                     // Esto se ejecuta cuando el estilo se carga correctamente
                                     map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
                                         .target(stationLocation)
-                                        .zoom(17.0)
+                                        .zoom(16.0)
                                         .build()
                                 }
 

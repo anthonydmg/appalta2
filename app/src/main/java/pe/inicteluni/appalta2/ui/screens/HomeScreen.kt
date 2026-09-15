@@ -79,15 +79,16 @@ fun HomeScreen(navController : NavController,
 
     LaunchedEffect(Unit) {
         diagnoses.clear()
-        diagnoses.addAll(dbManager.getDiagnosesByUser(user_id))
+        diagnoses.addAll(dbManager.getDiagnosesByUser(user_id).distinctBy { it.id })
     }
 
     fun goToPreviewDiagnose(diagnose: Diagnostico){
+        val id_diagnostico = diagnose.id
         val savedUri = diagnose.image_path
         val id_model_class = diagnose.id_model_class
         val encodedUri = Uri.encode(savedUri.toString())
         //Toast.makeText(context, "id_model=$id_model_class", Toast.LENGTH_SHORT).show()
-        navController.navigate("photoPreview/$encodedUri/$id_model_class")
+        navController.navigate("photoPreview/$encodedUri/$id_diagnostico")
     }
 
     /*val diagnosticos = listOf(

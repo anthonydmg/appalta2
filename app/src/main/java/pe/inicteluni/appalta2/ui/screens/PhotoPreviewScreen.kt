@@ -15,13 +15,17 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Divider
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.TopAppBar
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,8 +33,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -49,22 +56,47 @@ import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import pe.inicteluni.appalta2.R
 import pe.inicteluni.appalta2.data.db.DatabaseManager
+import pe.inicteluni.appalta2.data.db.SintomaUI
 import pe.inicteluni.appalta2.data.models.DiagnoseClass
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import kotlin.math.roundToInt
 
 @Composable
-fun PhotoPreviewScreen(uri: String, model_class_id: Int, navController: NavController) {
+fun PhotoPreviewScreen(uri: String, id_diagnostico: Long, navController: NavController) {
     val context = LocalContext.current
     val dbManager = remember { DatabaseManager(context) }
-    val diagnoses_class = remember { mutableStateListOf<DiagnoseClass>() }
-    val imageUri = remember(uri) { Uri.parse(uri) }
+
+    // Lista de plagas detectadas en esta foto específica
+    val detectedSymptoms = remember { mutableStateListOf<SintomaUI>() }
+
+    // ESTADO CLAVE: Guarda cuál chip está seleccionado actualmente
+    var selectedSymptom by remember { mutableStateOf<SintomaUI?>(null) }
+
+    val imageUri = remember(uri) { Uri.parse(Uri.decode(uri)) }
+
+    // val diagnoses_class = remember { mutableStateListOf<DiagnoseClass>() }
+    // val imageUri = remember(uri) { Uri.parse(uri) }
 
     LaunchedEffect(Unit) {
-        diagnoses_class.clear()
-        diagnoses_class.addAll(dbManager.getAllDiagnoseClass())
+        detectedSymptoms.clear()
+
+        // NOTA: Aquí llamas a la función de tu dbManager que hace el JOIN
+        // (Te dejo el código SQL de esta función más abajo)
+        val sintomasDesdeBD = dbManager.getSintomasPorDiagnostico(id_diagnostico)
+        detectedSymptoms.addAll(sintomasDesdeBD)
+
+        // Seleccionamos por defecto la primera plaga para que no aparezca en blanco
+        if (sintomasDesdeBD.isNotEmpty()) {
+            selectedSymptom = sintomasDesdeBD.first()
+        }
+
+        //diagnoses_class.clear()
+        //diagnoses_class.addAll(dbManager.getAllDiagnoseClass())
     }
 
-    val index_id = diagnoses_class.indexOfFirst { it.idModelClass == model_class_id }
-    val diagnose_cls = diagnoses_class.getOrNull(index_id)
+    //val index_id = diagnoses_class.indexOfFirst { it.idModelClass == model_class_id }
+    //val diagnose_cls = diagnoses_class.getOrNull(index_id)
 
     Column(
         modifier = Modifier
@@ -108,101 +140,151 @@ fun PhotoPreviewScreen(uri: String, model_class_id: Int, navController: NavContr
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 16.dp)
             ) {
-                if (diagnose_cls != null) {
-                    // Badge (Etiqueta de Alerta / Saludable)
-                    if (diagnose_cls.name == "Hoja Saludable") {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .background(Color(0xFFE8F5E9), RoundedCornerShape(12.dp))
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
+                // 1. CABECERA: Etiqueta de Alerta y Botón Cerrar
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val isHealthy = detectedSymptoms.size == 1 && detectedSymptoms.first().clase.idModelClass == 0
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .background(
+                                color = if (isHealthy) Color(0xFFE8F5E9) else Color(0xFFFFF3E0),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        if (isHealthy) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_success),
-                                contentDescription = "Saludable",
-                                tint = Color(0xFF2E7D32),
+                                //imageVector = if (isHealthy) Icons.Default.CheckCircle else Icons.Default.Warning,
+                                contentDescription = "Estado",
+                                tint = if (isHealthy) Color(0xFF2E7D32) else Color(0xFFE65100),
                                 modifier = Modifier.size(16.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Saludable",
-                                color = Color(0xFF2E7D32),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    } else {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .background(Color(0xFFFFF3E0), RoundedCornerShape(12.dp))
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
+                        }else{
                             Icon(
                                 Icons.Default.Info, // Asegúrate de tener importado material icons
                                 contentDescription = "Alerta",
                                 tint = Color(0xFFE65100),
                                 modifier = Modifier.size(16.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Alerta",
-                                color = Color(0xFFE65100),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
                         }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (isHealthy) "Saludable" else if (detectedSymptoms.size >1) "${detectedSymptoms.size} condiciones detectadas" else "Alerta",
+                            color = if (isHealthy) Color(0xFF2E7D32) else Color(0xFFE65100),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    // Botón X (Cerrar)
+                    IconButton(
+                        onClick = { navController.popBackStack() },
+                        modifier = Modifier
+                            .size(32.dp)
+                            .background(Color(0xFFF5F5F5), CircleShape)
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color.Gray, modifier = Modifier.size(18.dp))
+                    }
+                }
 
-                    // Separar Título y Subtítulo por el guion "-"
-                    val mainTitle = diagnose_cls.name
-                    val subTitle = diagnose_cls.pest_taxonomy?: ""
+                Spacer(modifier = Modifier.height(20.dp))
+
+                // 2. CHIPS: Fila de plagas detectadas (Interactivo)
+                if (detectedSymptoms.size > 0 && detectedSymptoms.first().clase.idModelClass != 0) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        items(detectedSymptoms) { sintoma ->
+                            val isSelected = sintoma.clase.idModelClass == selectedSymptom?.clase?.idModelClass
+                            val porcentaje = (sintoma.probabilidad * 100).roundToInt()
+
+                            // Extraer un nombre corto para el chip (Opcional, si tu BD tiene nombres muy largos)
+                            val nombreCorto = sintoma.clase.name.replace("Hoja con ", "").replace("Hoja ", "").take(15) + "..."
+
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = if (isSelected) Color.White else Color(0xFFF8F9FA),
+                                // Usamos BorderStroke (o null si no está seleccionado) en lugar de border()
+                                border = if (isSelected) BorderStroke(1.dp, Color(0xFFE0E0E0)) else null,
+                                modifier = Modifier.clickable {
+                                    selectedSymptom = sintoma
+                                }
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                                ) {
+                                    // Punto de color (Naranja si está seleccionado, Gris si no)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .background(
+                                                color = if (isSelected) Color(0xFFE65100) else Color(0xFF9E9E9E),
+                                                shape = CircleShape
+                                            )
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = nombreCorto, //"$nombreCorto ($porcentaje%)",
+                                        fontSize = 14.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) Color.Black else Color.DarkGray
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
+
+                // 3. CONTENIDO DINÁMICO (Cambia según el chip seleccionado)
+                selectedSymptom?.let { actual ->
+                    val diagnose_cls = actual.clase
 
                     // Título Principal
                     Text(
-                        text = mainTitle,
+                        text = diagnose_cls.name,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 22.sp,
                         color = Color.Black,
                         lineHeight = 28.sp
                     )
 
-                    // Subtítulo (Nombre científico, en cursiva)
-                    if (diagnose_cls.pest_taxonomy != null) {
+                    // Subtítulo (Taxonomía)
+                    if (!diagnose_cls.pest_taxonomy.isNullOrEmpty()) {
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = subTitle,
+                            text = diagnose_cls.pest_taxonomy,
                             fontStyle = FontStyle.Italic,
-                            fontSize = 16.sp,
+                            fontSize = 15.sp,
                             color = Color.DarkGray
                         )
                     }
 
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    // Descripción sin el recuadro amarillo
+                    // Descripción
                     Text(
                         text = diagnose_cls.description,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Normal,
+                        fontSize = 15.sp,
                         color = Color(0xFF333333),
-                        lineHeight = 24.sp,
-                        softWrap = true,
-                        modifier = Modifier.fillMaxWidth()
+                        lineHeight = 24.sp
                     )
 
-                    Spacer(modifier = Modifier.height(24.dp)) // Espacio extra al final
+                    Spacer(modifier = Modifier.height(24.dp))
 
-                    // Ítems de recomendación (puedes hacer dinámico esto si viene de base de datos)
-
-                    if (diagnose_cls.titulo_recomendacion_1 !=null) {
-
+                    // RECOMENDACIONES ESPECÍFICAS
+                    if (diagnose_cls.titulo_recomendacion_1 != null) {
                         Divider(color = Color(0xFFEEEEEE), thickness = 1.dp)
                         Spacer(modifier = Modifier.height(24.dp))
 
-                        // SECCIÓN: RECOMENDACIONES GENERALES
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.Default.Info,
@@ -213,7 +295,7 @@ fun PhotoPreviewScreen(uri: String, model_class_id: Int, navController: NavContr
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "RECOMENDACIONES GENERALES",
-                                color = Color.Gray,
+                                color = Color(0xFF757575),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.5.sp
@@ -222,27 +304,27 @@ fun PhotoPreviewScreen(uri: String, model_class_id: Int, navController: NavContr
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-
                         RecommendationItem(
                             title = diagnose_cls.titulo_recomendacion_1 + ":",
-                            description = diagnose_cls.recomendacion_1?: ""
+                            description = diagnose_cls.recomendacion_1 ?: ""
                         )
                     }
 
-                    if (diagnose_cls.titulo_recomendacion_2 !=null) {
+                    if (diagnose_cls.titulo_recomendacion_2 != null) {
                         RecommendationItem(
                             title = diagnose_cls.titulo_recomendacion_2 + ":",
-                            description = diagnose_cls.recomendacion_2?: ""
+                            description = diagnose_cls.recomendacion_2 ?: ""
                         )
                     }
 
-                    if (diagnose_cls.titulo_recomendacion_3 !=null) {
+                    if (diagnose_cls.titulo_recomendacion_3 != null) {
                         RecommendationItem(
                             title = diagnose_cls.titulo_recomendacion_3 + ":",
-                            description = diagnose_cls.recomendacion_3?: ""
+                            description = diagnose_cls.recomendacion_3 ?: ""
                         )
-                        Spacer(modifier = Modifier.height(32.dp))
                     }
+
+                    Spacer(modifier = Modifier.height(32.dp))
 
 
                 }

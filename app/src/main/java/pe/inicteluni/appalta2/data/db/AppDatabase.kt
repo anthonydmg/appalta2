@@ -89,19 +89,30 @@ class AppDatabase(context: Context):
         // Tabla Diagnostico
         db.execSQL(
             """
-                    CREATE TABLE diagnostico (
+                    CREATE TABLE IF NOT EXISTS diagnostico (
                         id_diagnostico INTEGER PRIMARY KEY AUTOINCREMENT,
                         fecha_creacion INTEGER NOT NULL,
                         descripcion TEXT,
-                        id_clase INTEGER NOT NULL,
-                        probabilidad REAL NOT NULL,
                         id_imagen INTEGER NOT NULL,
                         id_user INTEGER NOT NULL,
                         FOREIGN KEY (id_user) REFERENCES users(id),
-                        FOREIGN KEY(id_clase) REFERENCES clase_diagnostico(id_clase),
                         FOREIGN KEY(id_imagen) REFERENCES imagen(id_imagen) ON DELETE CASCADE
                     )
                 """.trimIndent()
+        )
+
+        // 2. Tabla de Resultados Multi-etiqueta (Las plagas encontradas)
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS sintoma_detectado (
+                id_sintoma INTEGER PRIMARY KEY AUTOINCREMENT,
+                id_diagnostico INTEGER NOT NULL,
+                id_clase INTEGER NOT NULL,
+                probabilidad REAL NOT NULL,
+                FOREIGN KEY(id_diagnostico) REFERENCES diagnostico(id_diagnostico) ON DELETE CASCADE,
+                FOREIGN KEY(id_clase) REFERENCES clase_diagnostico(id_clase)
+            )
+        """.trimIndent()
         )
 
     }
@@ -122,7 +133,7 @@ class AppDatabase(context: Context):
 
     companion object {
         const val DATABASE_NAME = "app_database.db"
-        const val DATABASE_VERSION = 27
+        const val DATABASE_VERSION = 29
 
     }
 }

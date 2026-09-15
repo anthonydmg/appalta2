@@ -9,6 +9,11 @@ import pe.inicteluni.appalta2.data.models.DiagnoseClass
 import pe.inicteluni.appalta2.data.models.Diagnostico
 import pe.inicteluni.appalta2.data.models.User
 
+data class SintomaUI(
+    val clase: DiagnoseClass,
+    val probabilidad: Float // Ejemplo: 0.94f
+)
+
 class DatabaseManager(context: Context){
     private val dbHelper = AppDatabase(context)
 
@@ -61,21 +66,35 @@ class DatabaseManager(context: Context){
     }
 
     fun insertDiagnosis(creation_date: Long,
-                        id_class: Long,
-                        probability: Float,
                         id_image: Long,
                         id_user: Long
     ): Long{
         val db = dbHelper.writableDatabase
         val values = ContentValues().apply {
             put("fecha_creacion", creation_date)
-            put("id_clase", id_class)
-            put("probabilidad", probability)
             put("id_imagen", id_image)
             put("id_user", id_user)
         }
 
         val result = db.insert("diagnostico", null, values)
+        db.close()
+        return result
+    }
+
+    // 2. Guarda cada plaga encontrada asociada a ese evento
+    fun insertSintomaDetectado(
+        id_diagnostico: Long,
+        id_clase: Long,
+        probabilidad: Float
+    ): Long {
+        val db = dbHelper.writableDatabase
+        val values = ContentValues().apply {
+            put("id_diagnostico", id_diagnostico)
+            put("id_clase", id_clase)
+            put("probabilidad", probabilidad)
+        }
+
+        val result = db.insert("sintoma_detectado", null, values)
         db.close()
         return result
     }
@@ -123,16 +142,17 @@ class DatabaseManager(context: Context){
         val query = """
             SELECT d.id_diagnostico, 
                    d.fecha_creacion, 
-                   d.probabilidad,
+                   s.probabilidad,
                    c.nombre AS clase,
                    c.descripcion AS descripcion,
                    i.ruta_archivo AS ruta_imagen,
                    c.id_clase_modelo AS id_clase_modelo
             FROM diagnostico d
-            INNER JOIN clase_diagnostico c ON d.id_clase = c.id_clase
+            INNER JOIN sintoma_detectado s ON d.id_diagnostico = s.id_diagnostico
+            INNER JOIN clase_diagnostico c ON s.id_clase = c.id_clase
             INNER JOIN imagen i ON d.id_imagen = i.id_imagen
             WHERE d.id_user = ?
-            ORDER BY d.fecha_creacion DESC
+            ORDER BY d.fecha_creacion DESC, s.probabilidad DESC
         """.trimIndent()
 
         val cursor = db.rawQuery(query, arrayOf(user_id.toString()))
@@ -274,5 +294,47 @@ class DatabaseManager(context: Context){
             cursor.close()
             user
         } else null
+    }
+
+    fun getSintomasPorDiagnostico(id_diagnostico: Long): List<SintomaUI> {
+        val list = mutableListOf<SintomaUI>()
+        val db = dbHelper.readableDatabase
+
+        // Unimos sintoma_detectado con clase_diagnostico basándonos en el id_clase
+        val query = """
+        SELECT c.*, s.probabilidad 
+        FROM sintoma_detectado s
+        INNER JOIN clase_diagnostico c ON s.id_clase = c.id_clase
+        WHERE s.id_diagnostico = ?
+        ORDER BY s.probabilidad DESC
+    """.trimIndent()
+
+        val cursor = db.rawQuery(query, arrayOf(id_diagnostico.toString()))
+
+        if (cursor.moveToFirst()) {
+            do {
+                // Leer todos los campos (ajusta los índices según tu tabla real)
+                val clase = DiagnoseClass(
+                    id = cursor.getLong(cursor.getColumnIndexOrThrow("id_clase")),
+                    idModelClass = cursor.getInt(cursor.getColumnIndexOrThrow("id_clase_modelo")),
+                    name = cursor.getString(cursor.getColumnIndexOrThrow("nombre")),
+                    pest_taxonomy = cursor.getString(cursor.getColumnIndexOrThrow("pest_taxonomy")),
+                    description = cursor.getString(cursor.getColumnIndexOrThrow("descripcion")),
+                    titulo_recomendacion_1 = cursor.getString(cursor.getColumnIndexOrThrow("titulo_recomendacion_1")),
+                    recomendacion_1 = cursor.getString(cursor.getColumnIndexOrThrow("recomendacion_1")),
+                    titulo_recomendacion_2 = cursor.getString(cursor.getColumnIndexOrThrow("titulo_recomendacion_2")),
+                    recomendacion_2 = cursor.getString(cursor.getColumnIndexOrThrow("recomendacion_2")),
+                    titulo_recomendacion_3 = cursor.getString(cursor.getColumnIndexOrThrow("titulo_recomendacion_3")),
+                    recomendacion_3 = cursor.getString(cursor.getColumnIndexOrThrow("recomendacion_3"))
+                )
+
+                val probabilidad = cursor.getFloat(cursor.getColumnIndexOrThrow("probabilidad"))
+
+                list.add(SintomaUI(clase, probabilidad))
+            } while (cursor.moveToNext())
+        }
+        cursor.close()
+        db.close()
+        return list
     }
 }

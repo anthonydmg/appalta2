@@ -60,7 +60,8 @@ fun HistoryScreen(
 
     LaunchedEffect(Unit) {
         diagnoses.clear()
-        diagnoses.addAll(dbManager.getDiagnosesByUser(user_id))
+        // distinctBy filtra los resultados para mostrar solo un ítem por cada foto analizada
+        diagnoses.addAll(dbManager.getDiagnosesByUser(user_id).distinctBy { it.id })
     }
 
     val selected = diagnoses.count{ it.seleccionado}
@@ -73,16 +74,17 @@ fun HistoryScreen(
         if (selectedIds.isNotEmpty()){
             dbManager.deleteDiagnoses(selectedIds)
             diagnoses.clear()
-            diagnoses.addAll(dbManager.getDiagnoses())
+            diagnoses.addAll(dbManager.getDiagnosesByUser(user_id).distinctBy { it.id })
         }
     }
 
     fun goToPreviewDiagnose(diagnose: Diagnostico){
         val savedUri = diagnose.image_path
-        val id_model_class = diagnose.id_model_class
+        val id_diagnostico = diagnose.id
+        //val id_model_class = diagnose.id_model_class
         val encodedUri = Uri.encode(savedUri.toString())
-        Toast.makeText(context, "id_model=$id_model_class", Toast.LENGTH_SHORT).show()
-        navController.navigate("photoPreview/$encodedUri/$id_model_class")
+        //Toast.makeText(context, "id_model=$id_model_class", Toast.LENGTH_SHORT).show()
+        navController.navigate("photoPreview/$encodedUri/$id_diagnostico")
     }
 
     Column(
@@ -124,7 +126,7 @@ fun HistoryScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxSize()
         ) {
-            items(diagnoses, key = { it.id }){ diag ->
+            items(diagnoses, key = { "${it.id}_${it.title}" }){ diag ->
                 DiagnosticoItem(
                     diagnostico = diag,
                     onCheckedChange = { checked ->

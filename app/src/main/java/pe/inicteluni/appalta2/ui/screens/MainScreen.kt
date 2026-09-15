@@ -137,18 +137,18 @@ fun MainScreen(
                 composable("guide") { GuideScreen( onTakePhotoClick = { innerNavController.popBackStack() }) }
                 // Pantallas que no tendran bottonBar
                 composable("cameraPreview") { CameraPreviewScreen(innerNavController, userViewModel) }
-                composable("photoPreview/{uri}/{model_class_id}",
+                composable("photoPreview/{uri}/{id_diagnostico}",
                     arguments = listOf(
                         navArgument("uri") {type = NavType.StringType},
-                        navArgument("model_class_id"){type = NavType.IntType}
+                        navArgument("id_diagnostico"){type = NavType.LongType}
                     )
                 ) { backStackEntry ->
                     val encodedUri = backStackEntry.arguments?.getString("uri")?: ""
                     val decodedUri = Uri.decode(encodedUri)
-                    val model_class_id = backStackEntry.arguments?.getInt("model_class_id")?: 0
+                    val id_diagnostico = backStackEntry.arguments?.getLong("id_diagnostico")?: 0
 
                     PhotoPreviewScreen(uri = decodedUri,
-                        model_class_id = model_class_id,
+                        id_diagnostico = id_diagnostico,
                         navController = innerNavController)
                 }
             }
