@@ -87,7 +87,8 @@ val SoilHumIconTint = Color(0xFF827717)
 @Composable
 fun StationDetailScreen(onBackClick: () -> Unit,
                         viewModel: StationViewModel,
-                        onMetricClick: (String) -> Unit) {
+                        onMetricClick: (String) -> Unit,
+                        onAskAiClick: () -> Unit) {
 
     val station by viewModel.selectedStation.collectAsState()
 
@@ -119,6 +120,11 @@ fun StationDetailScreen(onBackClick: () -> Unit,
         ) {
             Spacer(modifier = Modifier.height(16.dp))
             MapSectionCard(station)
+            Spacer(modifier = Modifier.height(16.dp))
+            AskAiButton(
+                enabled = station != null,
+                onClick = onAskAiClick
+            )
             Spacer(modifier = Modifier.height(24.dp))
             // Título "Condiciones Actuales" y botón actualizar
             Row(
@@ -523,6 +529,31 @@ fun MapSectionCard(
 }
 
 
+
+// Abre el chat del asistente IA de esta estación
+@Composable
+fun AskAiButton(enabled: Boolean, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(14.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = PrimaryGreen,
+            contentColor = Color.White
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.AutoAwesome,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(text = "Preguntas a IA", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+    }
+}
 
 @Composable
 fun CustomTopBar(onBackClick: () -> Unit) {

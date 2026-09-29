@@ -18,9 +18,16 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // URL del backend en producción
+        buildConfigField("String", "BASE_URL", "\"https://proyectos-didt.inictel-uni.edu.pe/api/palta/\"")
     }
 
     buildTypes {
+        debug {
+            // Backend local: 10.0.2.2 es el "localhost" de la PC vista desde el emulador de Android
+            buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:8000/api/\"")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
@@ -37,6 +44,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     androidResources {

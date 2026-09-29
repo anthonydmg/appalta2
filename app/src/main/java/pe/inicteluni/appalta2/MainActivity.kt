@@ -64,6 +64,7 @@ import java.util.Date
 import java.util.Locale
 import coil.compose.AsyncImage
 import pe.inicteluni.appalta2.data.AuthRepository
+import pe.inicteluni.appalta2.data.ChatRepository
 import pe.inicteluni.appalta2.data.StationRepository
 import pe.inicteluni.appalta2.data.UserRepository
 import pe.inicteluni.appalta2.data.db.DatabaseManager
@@ -76,6 +77,7 @@ import pe.inicteluni.appalta2.ui.screens.MainScreen
 import pe.inicteluni.appalta2.ui.screens.RegisterScreen
 import pe.inicteluni.appalta2.ui.screens.SplashScreen
 import pe.inicteluni.appalta2.ui.viewmodels.AuthViewModel
+import pe.inicteluni.appalta2.ui.viewmodels.ChatViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.SplashViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.StationViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.UserViewModel
@@ -130,6 +132,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    class ChatViewModelFactory(
+        private val repo: ChatRepository
+    ) : ViewModelProvider.Factory {
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            if (modelClass.isAssignableFrom(ChatViewModel::class.java)) {
+                @Suppress("UNCHECKED_CAST")
+                return ChatViewModel(repo) as T
+            }
+            throw IllegalArgumentException("Unknown ViewModel class")
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val api = RetrofitClient.provideApiService()
@@ -138,16 +152,19 @@ class MainActivity : ComponentActivity() {
         val repo = AuthRepository(api, prefs, dbManager, this)
         val repoUser = UserRepository(dbManager, prefs)
         val repoStation = StationRepository(api)
+        val repoChat = ChatRepository(RetrofitClient.provideAgriSenseApi(), api, prefs)
 
         val authFactory = AuthVMFactory(repo)
         val splashFactory = SplashVMFactory(repo)
         val userFactory = UserViewModelFactory(repoUser)
         val stationFactory = StationViewModelFactory(repoStation)
+        val chatFactory = ChatViewModelFactory(repoChat)
         // Create viewmodels
         val authViewModel = ViewModelProvider(this, authFactory)[AuthViewModel::class.java]
         val splashViewModel = ViewModelProvider(this, splashFactory)[SplashViewModel::class.java]
         val userViewModel = ViewModelProvider(this, userFactory)[UserViewModel::class.java]
         val stationViewModel = ViewModelProvider(this, stationFactory)[StationViewModel::class.java]
+        val chatViewModel = ViewModelProvider(this, chatFactory)[ChatViewModel::class.java]
 
         enableEdgeToEdge()
         setContent {
@@ -158,7 +175,8 @@ class MainActivity : ComponentActivity() {
                     AppNavigation(authViewModel = authViewModel,
                         splashViewModel = splashViewModel,
                         userViewModel = userViewModel,
-                        stationViewModel = stationViewModel)
+                        stationViewModel = stationViewModel,
+                        chatViewModel = chatViewModel)
                 }
             }
         }
@@ -169,7 +187,8 @@ class MainActivity : ComponentActivity() {
 fun AppNavigation(authViewModel: AuthViewModel,
                   splashViewModel: SplashViewModel,
                   userViewModel: UserViewModel,
-                  stationViewModel: StationViewModel){
+                  stationViewModel: StationViewModel,
+                  chatViewModel: ChatViewModel){
     val navController = rememberNavController()
     NavHost(
         navController = navController,
@@ -218,6 +237,7 @@ fun AppNavigation(authViewModel: AuthViewModel,
                 navController,
                 userViewModel,
                 stationViewModel,
+                chatViewModel,
                 onLogout = {
                     authViewModel.logout()
                     navController.navigate("login")
