@@ -92,6 +92,9 @@ fun RegisterScreen(
     val hasSpecial = hasMinLength && password.any { "!@#\$%^&*()-_=+[{]}|;:'\",<.>/?".contains(it) }
     val validPassword = hasMinLength && hasLower && hasUpper && hasDigit && hasSpecial
     val doPasswordsMatch = password == repet_password && password.isNotEmpty()
+    // DNI: 8 dígitos; celular: 9 dígitos (el backend valida lo mismo)
+    val isValidDni = dni.length == DNI_LENGTH
+    val isValidCellphone = cellphone.length == CELLPHONE_LENGTH
     // Verficar campo vacio
     fun isFieldEmpty(value: String): Boolean = value.isBlank()
 
@@ -180,18 +183,27 @@ fun RegisterScreen(
             shape = RoundedCornerShape(10.dp)
         )
         Spacer(modifier = Modifier.height(10.dp))
-        // Document of identity
+        // Número de DNI: solo dígitos, máximo 8
         OutlinedTextField(
             value = dni,
-            onValueChange = {dni = it},
-            label = { Text("Documento de Identidad") },
-            isError = showError && isFieldEmpty(dni),
+            onValueChange = { input -> dni = input.filter { it.isDigit() }.take(DNI_LENGTH) },
+            label = { Text("Número de DNI") },
+            isError = showError && !isValidDni,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
             leadingIcon = {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_dni),
-                    contentDescription = "Documento de Identidad",
+                    contentDescription = "Número de DNI",
                     modifier = Modifier.size(iconSize)
                 )
+            },
+            supportingText = {
+                if (showError && !isValidDni) {
+                    Text("El DNI debe tener $DNI_LENGTH dígitos", color = Color.Red, fontSize = 12.sp)
+                } else {
+                    Text("${dni.length}/$DNI_LENGTH", fontSize = 12.sp, color = Color.Gray)
+                }
             },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(10.dp)
@@ -228,20 +240,28 @@ fun RegisterScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Número de Celular
+        // Número de Celular: solo dígitos, máximo 9
         OutlinedTextField(
             value = cellphone,
             onValueChange = { input ->
-                cellphone = input.filter { it.isDigit() } },
+                cellphone = input.filter { it.isDigit() }.take(CELLPHONE_LENGTH) },
             label = { Text("Número de Celular") },
-            isError = showError && isFieldEmpty(cellphone),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            isError = showError && !isValidCellphone,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            singleLine = true,
             leadingIcon = {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_cellphone),
                     contentDescription = "Número de Celular",
                     modifier = Modifier.size(iconSize)
                 )
+            },
+            supportingText = {
+                if (showError && !isValidCellphone) {
+                    Text("El celular debe tener $CELLPHONE_LENGTH dígitos", color = Color.Red, fontSize = 12.sp)
+                } else {
+                    Text("${cellphone.length}/$CELLPHONE_LENGTH", fontSize = 12.sp, color = Color.Gray)
+                }
             },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(10.dp)
@@ -308,7 +328,7 @@ fun RegisterScreen(
                     user_firstname, father_lastname, mother_lastname, dni, email, cellphone
                 ).all { it.isNotBlank() }
 
-                if (allFieldsFilled && validPassword && doPasswordsMatch){
+                if (allFieldsFilled && isValidDni && isValidCellphone && validPassword && doPasswordsMatch){
                     authViewModel.register(
                         email = email,
                         password = password,
@@ -370,13 +390,16 @@ fun RegisterScreen(
     if (showDialog) {
         SuccessDialog(
             title = "Registro Exitoso",
-            message = "Tu cuenta fue creada. Ya puedes iniciar sesión.",
+            message = "Revisa tu correo para verificar tu cuenta antes de iniciar sesión.",
             onDismiss = {
                 goToLogin()
             }
         )
     }
 }
+
+private const val DNI_LENGTH = 8
+private const val CELLPHONE_LENGTH = 9
 
 fun calculatePasswordStrength(password: String): Int{
     var strengthPoints = 0

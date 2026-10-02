@@ -6,6 +6,9 @@ import android.os.Build
 import retrofit2.HttpException
 
 import okio.IOException
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
 import pe.inicteluni.appalta2.data.db.DatabaseManager
 import pe.inicteluni.appalta2.data.db.SharedPrefManager
 import pe.inicteluni.appalta2.network.ApiService
@@ -15,6 +18,23 @@ import pe.inicteluni.appalta2.network.RegisterRequest
 import pe.inicteluni.appalta2.network.ResendVerificationRequest
 import pe.inicteluni.appalta2.utils.hashPassword
 import retrofit2.Response
+
+/**
+ * Mensaje de error de FastAPI: {"detail": "texto"} (400) o
+ * {"detail": [{"msg": "Value error, El número de DNI debe tener…"}]} (422, validación).
+ */
+internal fun apiErrorMessage(errorBody: String?): String? {
+    if (errorBody.isNullOrBlank()) return null
+    return try {
+        when (val detail = JSONObject(errorBody).opt("detail")) {
+            is String -> detail
+            is JSONArray -> detail.optJSONObject(0)?.optString("msg")?.removePrefix("Value error, ")
+            else -> null
+        }?.takeIf { it.isNotBlank() }
+    } catch (e: JSONException) {
+        null
+    }
+}
 
 // funciona como un enum pero mas dinamico y usa herencia
 sealed class SessionResult {
@@ -59,7 +79,9 @@ class AuthRepository(
                     mother_lastname = motherLast)
                 Result.success(Unit)
             }else{
-                Result.failure(Exception("Error Registro: ${resp.code()}"))
+                // El backend explica el motivo ("El número de DNI ya está registrado", "Email ya registrado"…)
+                val reason = apiErrorMessage(resp.errorBody()?.string())
+                Result.failure(Exception(reason ?: "Error Registro: ${resp.code()}"))
             }
 
         }catch (e: Exception){
