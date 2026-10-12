@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,17 +32,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -56,6 +63,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pe.inicteluni.appalta2.ui.viewmodels.ChatMessage
+import pe.inicteluni.appalta2.network.QuickCommand
+import pe.inicteluni.appalta2.network.QuickCommandGroup
 import pe.inicteluni.appalta2.ui.viewmodels.ChatViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.MAX_QUESTION_LENGTH
 
@@ -90,9 +99,36 @@ fun StationChatScreen(
         if (state.messages.isNotEmpty()) listState.animateScrollToItem(state.messages.lastIndex)
     }
 
+    var showCommands by rememberSaveable { mutableStateOf(false) }
+
     fun submit(text: String) {
         viewModel.send(text)
         input = ""
+    }
+
+    // Tocar un comando lo copia al campo de texto para revisarlo/completarlo antes de enviar.
+    fun pickCommand(insert: String) {
+        input = insert
+        showCommands = false
+    }
+
+    val allCommands = state.commandGroups.flatMap { it.commands }
+    // Autocompletado mientras se escribe el comando ("/te" → /temp-aire, /temp-suelo)
+    val commandMatches = if (input.startsWith("/") && !input.contains(" ")) {
+        allCommands.filter { it.command.startsWith(input.lowercase()) }.take(6)
+    } else emptyList()
+
+    if (showCommands) {
+        QuickCommandsSheet(
+            questions = SUGGESTIONS,
+            groups = state.commandGroups,
+            periods = state.commandPeriods,
+            loading = state.commandsLoading,
+            error = state.commandsError,
+            onRetry = { viewModel.loadCommands() },
+            onPick = { pickCommand(it) },
+            onDismiss = { showCommands = false }
+        )
     }
 
     Scaffold(
@@ -104,15 +140,25 @@ fun StationChatScreen(
                 stationCode = stationCode,
                 canRestart = state.messages.isNotEmpty(),
                 onBackClick = onBackClick,
-                onRestartClick = { viewModel.newConversation() }
+                onRestartClick = { viewModel.newConversation() },
+                onQuickClick = {
+                    viewModel.loadCommands()
+                    showCommands = true
+                }
             )
         },
         bottomBar = {
             ChatInputBar(
                 value = input,
                 enabled = !state.sending,
+                commandMatches = commandMatches,
                 onValueChange = { if (it.length <= MAX_QUESTION_LENGTH) input = it },
-                onSend = { submit(input) }
+                onSend = { submit(input) },
+                onCommandsClick = {
+                    viewModel.loadCommands()
+                    showCommands = true
+                },
+                onCommandPick = { pickCommand(it) }
             )
         }
     ) { padding ->
@@ -120,7 +166,11 @@ fun StationChatScreen(
             WelcomeContent(
                 stationName = stationName,
                 modifier = Modifier.padding(padding),
-                onSuggestionClick = { submit(it) }
+                onSuggestionClick = { submit(it) },
+                onCommandsClick = {
+                    viewModel.loadCommands()
+                    showCommands = true
+                }
             )
         } else {
             LazyColumn(
@@ -137,6 +187,10 @@ fun StationChatScreen(
                         TypingBubble(consultingData = state.consultingData)
                     } else {
                         MessageBubble(message)
+                        // Botones de respuesta rápida solo bajo la última respuesta ("Aire", "Suelo", "Ambas")
+                        if (message.quickReplies.isNotEmpty() && message.id == state.messages.last().id && !state.sending) {
+                            QuickReplies(message.quickReplies, onClick = { submit(it) })
+                        }
                     }
                 }
             }
@@ -150,7 +204,8 @@ private fun ChatTopBar(
     stationCode: String,
     canRestart: Boolean,
     onBackClick: () -> Unit,
-    onRestartClick: () -> Unit
+    onRestartClick: () -> Unit,
+    onQuickClick: () -> Unit
 ) {
     Column {
         Row(
@@ -184,6 +239,21 @@ private fun ChatTopBar(
                     maxLines = 1
                 )
             }
+            // Siempre visible durante la conversación: abre la lista de preguntas rápidas
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = PrimaryGreen.copy(alpha = 0.08f),
+                modifier = Modifier.clickable { onQuickClick() }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.Bolt, contentDescription = null, tint = PrimaryGreen, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Preguntas rápidas", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = PrimaryGreen)
+                }
+            }
             if (canRestart) {
                 IconButton(onClick = onRestartClick) {
                     Icon(
@@ -202,7 +272,8 @@ private fun ChatTopBar(
 private fun WelcomeContent(
     stationName: String,
     modifier: Modifier = Modifier,
-    onSuggestionClick: (String) -> Unit
+    onSuggestionClick: (String) -> Unit,
+    onCommandsClick: () -> Unit
 ) {
     Column(
         modifier = modifier
@@ -220,14 +291,14 @@ private fun WelcomeContent(
             Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = Color.White)
         }
         Text(
-            text = "Hola, soy el asistente de $stationName",
+            text = "Hola, soy AgriSense, tu asistente de paltas",
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             color = Color.Black
         )
         Text(
             text = "Pregúntame por la temperatura y humedad del ambiente, la presión atmosférica, " +
-                    "y la temperatura, humedad y pH del suelo registrados por esta estación.",
+                    "y la temperatura, humedad y pH del suelo registrados por $stationName.",
             fontSize = 14.sp,
             color = TextGray,
             lineHeight = 20.sp
@@ -249,6 +320,31 @@ private fun WelcomeContent(
                     color = PrimaryGreen,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
                 )
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        // Acceso a las consultas rápidas
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = PrimaryGreen.copy(alpha = 0.08f),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onCommandsClick() }
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Rounded.Bolt, contentDescription = null, tint = PrimaryGreen)
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text("Preguntas rápidas", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = PrimaryGreen)
+                    Text(
+                        "Toca ⚡ para ver las preguntas y comandos rápidos (ej: /ahora, /temp-suelo ayer)",
+                        fontSize = 12.sp,
+                        color = TextGray
+                    )
+                }
             }
         }
     }
@@ -325,8 +421,11 @@ private fun TypingBubble(consultingData: Boolean) {
 private fun ChatInputBar(
     value: String,
     enabled: Boolean,
+    commandMatches: List<QuickCommand>,
     onValueChange: (String) -> Unit,
-    onSend: () -> Unit
+    onSend: () -> Unit,
+    onCommandsClick: () -> Unit,
+    onCommandPick: (String) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -335,16 +434,35 @@ private fun ChatInputBar(
             .windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars))
     ) {
         HorizontalDivider(color = CardBorderGray, thickness = 1.dp)
+        // Autocompletado de comandos mientras se escribe "/…"
+        commandMatches.forEach { command ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onCommandPick(command.insert) }
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(command.usage, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = PrimaryGreen)
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(command.description, fontSize = 12.sp, color = TextGray, maxLines = 1)
+            }
+            HorizontalDivider(color = CardBorderGray.copy(alpha = 0.5f), thickness = 1.dp)
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            IconButton(onClick = onCommandsClick, modifier = Modifier.size(44.dp)) {
+                Icon(Icons.Rounded.Bolt, contentDescription = "Preguntas rápidas", tint = PrimaryGreen)
+            }
+            Spacer(modifier = Modifier.width(4.dp))
             OutlinedTextField(
                 value = value,
                 onValueChange = onValueChange,
-                placeholder = { Text("Escribe tu pregunta…", color = TextGray) },
+                placeholder = { Text("Escribe tu pregunta", color = TextGray) },
                 maxLines = 4,
                 shape = RoundedCornerShape(24.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -367,6 +485,164 @@ private fun ChatInputBar(
                 modifier = Modifier.size(48.dp)
             ) {
                 Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Enviar")
+            }
+        }
+    }
+}
+
+// Panel de preguntas rápidas: preguntas frecuentes y la lista completa de comandos, con descripción y ejemplo.
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QuickCommandsSheet(
+    questions: List<String>,
+    groups: List<QuickCommandGroup>,
+    periods: String,
+    loading: Boolean,
+    error: String?,
+    onRetry: () -> Unit,
+    onPick: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Color.White
+    ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Bolt, contentDescription = null, tint = PrimaryGreen)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Preguntas rápidas", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                }
+                Text(
+                    "Toca una pregunta o comando para copiarlo en el campo de texto, complétalo si hace falta y envíalo.",
+                    fontSize = 13.sp,
+                    color = TextGray,
+                    lineHeight = 18.sp,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)
+                )
+            }
+            // Preguntas frecuentes en lenguaje natural (no dependen de la lista del servidor)
+            item {
+                Text(
+                    "PREGUNTAS FRECUENTES",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PrimaryGreen,
+                    letterSpacing = 0.8.sp,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+            items(questions, key = { it }) { question ->
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.White,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, CardBorderGray, RoundedCornerShape(12.dp))
+                        .clickable { onPick(question) }
+                ) {
+                    Text(question, fontSize = 14.sp, color = Color.Black, modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp))
+                }
+            }
+            when {
+                loading && groups.isEmpty() -> item {
+                    Row(Modifier.padding(vertical = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = PrimaryGreen)
+                        Spacer(Modifier.width(10.dp))
+                        Text("Cargando comandos…", color = TextGray, fontSize = 14.sp)
+                    }
+                }
+                error != null && groups.isEmpty() -> item {
+                    Column(Modifier.padding(vertical = 16.dp)) {
+                        Text(error, color = ErrorText, fontSize = 14.sp)
+                        TextButton(onClick = onRetry) { Text("Reintentar", color = PrimaryGreen) }
+                    }
+                }
+                else -> {
+                    groups.forEach { group ->
+                        item(key = group.title) {
+                            Text(
+                                group.title.uppercase(),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PrimaryGreen,
+                                letterSpacing = 0.8.sp,
+                                modifier = Modifier.padding(top = 12.dp)
+                            )
+                        }
+                        items(group.commands, key = { it.command }) { command ->
+                            CommandItem(command, onClick = { onPick(command.insert) })
+                        }
+                    }
+                    if (periods.isNotBlank()) item {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = BackgroundGray,
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                        ) {
+                            Text(
+                                periods,
+                                fontSize = 13.sp,
+                                color = TextGray,
+                                lineHeight = 18.sp,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CommandItem(command: QuickCommand, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = Color.White,
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, CardBorderGray, RoundedCornerShape(12.dp))
+            .clickable { onClick() }
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Text(command.usage, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = PrimaryGreen)
+            Text(command.description, fontSize = 13.sp, color = Color.Black, lineHeight = 18.sp)
+            Text("Ej: ${command.example}", fontSize = 12.sp, color = TextGray, modifier = Modifier.padding(top = 2.dp))
+        }
+    }
+}
+
+// Botones de respuesta rápida bajo la respuesta del asistente (p. ej. tras "¿aire o suelo?")
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun QuickReplies(replies: List<String>, onClick: (String) -> Unit) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        replies.forEach { reply ->
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = Color.White,
+                modifier = Modifier
+                    .border(1.dp, PrimaryGreen, RoundedCornerShape(20.dp))
+                    .clickable { onClick(reply) }
+            ) {
+                Text(
+                    reply,
+                    fontSize = 14.sp,
+                    color = PrimaryGreen,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
             }
         }
     }

@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pe.inicteluni.appalta2.data.ChatRepository
 import pe.inicteluni.appalta2.data.ChatStreamEvent
+import pe.inicteluni.appalta2.network.QuickCommandGroup
 import java.util.UUID
 
 const val MAX_QUESTION_LENGTH = 500
@@ -17,7 +18,9 @@ data class ChatMessage(
     val id: Long,
     val fromUser: Boolean,
     val text: String,
-    val isError: Boolean = false
+    val isError: Boolean = false,
+    // Respuestas sugeridas que se muestran como botones bajo la respuesta (p. ej. "Suelo")
+    val quickReplies: List<String> = emptyList()
 )
 
 data class ChatUiState(
@@ -25,7 +28,12 @@ data class ChatUiState(
     val stationName: String = "",
     val messages: List<ChatMessage> = emptyList(),
     val sending: Boolean = false,
-    val consultingData: Boolean = false
+    val consultingData: Boolean = false,
+    // Consultas rápidas de la estación (panel ⚡)
+    val commandGroups: List<QuickCommandGroup> = emptyList(),
+    val commandPeriods: String = "",
+    val commandsLoading: Boolean = false,
+    val commandsError: String? = null
 )
 
 class ChatViewModel(
@@ -45,6 +53,27 @@ class ChatViewModel(
             job?.cancel()
             sessionId = newSessionId()
             _state.value = ChatUiState(stationCode = stationCode, stationName = stationName)
+            loadCommands()
+        }
+    }
+
+    // Lista de consultas rápidas: se carga al abrir el chat y se reintenta al abrir el panel si falló.
+    fun loadCommands() {
+        val current = _state.value
+        if (current.stationCode.isEmpty() || current.commandsLoading || current.commandGroups.isNotEmpty()) return
+        _state.update { it.copy(commandsLoading = true, commandsError = null) }
+        viewModelScope.launch {
+            repository.commands(current.stationCode)
+                .onSuccess { catalog ->
+                    _state.update {
+                        it.copy(commandGroups = catalog.groups, commandPeriods = catalog.periods, commandsLoading = false)
+                    }
+                }
+                .onFailure {
+                    _state.update {
+                        it.copy(commandsLoading = false, commandsError = "No se pudo cargar la lista de comandos. Revisa tu conexión.")
+                    }
+                }
         }
     }
 
@@ -83,7 +112,9 @@ class ChatViewModel(
                         updateAnswer(answerId) { it.copy(text = "") }
 
                     is ChatStreamEvent.Done -> {
-                        updateAnswer(answerId) { it.copy(text = event.answer.ifBlank { it.text }) }
+                        updateAnswer(answerId) {
+                            it.copy(text = event.answer.ifBlank { it.text }, quickReplies = event.quickReplies)
+                        }
                         _state.update { it.copy(sending = false, consultingData = false) }
                     }
 

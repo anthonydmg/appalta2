@@ -13,6 +13,7 @@ import pe.inicteluni.appalta2.data.db.SharedPrefManager
 import pe.inicteluni.appalta2.network.AgriSenseApi
 import pe.inicteluni.appalta2.network.ApiService
 import pe.inicteluni.appalta2.network.ChatRequest
+import pe.inicteluni.appalta2.network.QuickCommandsResponse
 import retrofit2.Response
 import java.io.IOException
 
@@ -21,7 +22,8 @@ sealed class ChatStreamEvent {
     object ConsultingData : ChatStreamEvent()          // el asistente está leyendo la BD
     data class Delta(val text: String) : ChatStreamEvent()
     object Reset : ChatStreamEvent()                    // descartar el texto recibido hasta ahora
-    data class Done(val answer: String) : ChatStreamEvent()
+    // quickReplies: respuestas sugeridas como botones (p. ej. "Aire (ambiente)", "Suelo", "Ambas")
+    data class Done(val answer: String, val quickReplies: List<String> = emptyList()) : ChatStreamEvent()
     data class Error(val message: String) : ChatStreamEvent()
 }
 
@@ -60,6 +62,19 @@ class ChatRepository(
             )
         }
         .flowOn(Dispatchers.IO)
+
+    // Lista de consultas rápidas de la estación (panel ⚡ del chat)
+    suspend fun commands(stationCode: String): Result<QuickCommandsResponse> = try {
+        var response = prefs.getAccessToken()?.let { aiApi.commands("Bearer $it", stationCode) }
+        if (response?.code() == 401 && refreshToken()) {
+            response = prefs.getAccessToken()?.let { aiApi.commands("Bearer $it", stationCode) }
+        }
+        val body = response?.body()
+        if (response != null && response.isSuccessful && body != null) Result.success(body)
+        else Result.failure(IllegalStateException("No se pudo cargar la lista de comandos."))
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
 
     private suspend fun send(stationCode: String, request: ChatRequest): Response<ResponseBody>? {
         val token = prefs.getAccessToken() ?: return null
@@ -108,7 +123,11 @@ class ChatRepository(
             "tool" -> ChatStreamEvent.ConsultingData
             "delta" -> ChatStreamEvent.Delta(text("text"))
             "reset" -> ChatStreamEvent.Reset
-            "done" -> ChatStreamEvent.Done(text("answer"))
+            "done" -> ChatStreamEvent.Done(
+                text("answer"),
+                json.getAsJsonArray("quick_replies")?.mapNotNull { it.takeIf { e -> e.isJsonPrimitive }?.asString }
+                    ?: emptyList()
+            )
             "error" -> ChatStreamEvent.Error(text("message").ifBlank { "El asistente no pudo responder." })
             else -> null
         }
