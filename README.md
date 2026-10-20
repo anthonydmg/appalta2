@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🥑 Appalta2 — App Android
+# 🥑 App Mobile Android
 
 **Diagnóstico inteligente de hojas de palta Hass y monitoreo de estaciones agrometeorológicas**
 
