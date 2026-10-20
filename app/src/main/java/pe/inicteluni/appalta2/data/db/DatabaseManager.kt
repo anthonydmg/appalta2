@@ -235,7 +235,7 @@ class DatabaseManager(context: Context){
         val rows = db.update(
             "users",
             values,
-            "email = ?",
+            "email = ? COLLATE NOCASE",
             arrayOf(email)
         )
 
@@ -255,45 +255,27 @@ class DatabaseManager(context: Context){
         val rows = db.update(
             "users",
             values,
-            "email = ?",
+            "email = ? COLLATE NOCASE",
             arrayOf(email)
         )
 
         return rows > 0
     }
 
+    // La contraseña no se compara en SQL: el hash bcrypt lleva sal, se verifica con PasswordHasher
     fun getUser(email: String): User? {
         val db = dbHelper.readableDatabase
-        val cursor = db.rawQuery("SELECT * FROM users WHERE email=?", arrayOf(email))
-        return if (cursor.moveToFirst()) {
-            val user = User(
+        db.rawQuery("SELECT * FROM users WHERE email = ? COLLATE NOCASE", arrayOf(email.trim())).use { cursor ->
+            if (!cursor.moveToFirst()) return null
+            return User(
                 id = cursor.getLong(cursor.getColumnIndexOrThrow("id")),
                 email = cursor.getString(cursor.getColumnIndexOrThrow("email")),
-                password_hash = cursor.getString(cursor.getColumnIndexOrThrow("password_hash")),
-                firstname = cursor.getString(cursor.getColumnIndexOrThrow("firstname")),
-                father_lastname = cursor.getString(cursor.getColumnIndexOrThrow("father_lastname")),
-                mother_lastname = cursor.getString(cursor.getColumnIndexOrThrow("mother_lastname"))
+                password_hash = cursor.getString(cursor.getColumnIndexOrThrow("password_hash")) ?: "",
+                firstname = cursor.getString(cursor.getColumnIndexOrThrow("firstname")) ?: "",
+                father_lastname = cursor.getString(cursor.getColumnIndexOrThrow("father_lastname")) ?: "",
+                mother_lastname = cursor.getString(cursor.getColumnIndexOrThrow("mother_lastname")) ?: ""
             )
-            cursor.close()
-            user
-        } else null
-    }
-
-    fun getUserByEmailAndPassword(email: String, passwordHash: String): User? {
-        val db = dbHelper.readableDatabase
-        val cursor = db.rawQuery("SELECT * FROM users WHERE email=? AND password_hash=?", arrayOf(email, passwordHash))
-        return if (cursor.moveToFirst()) {
-            val user = User(
-                id = cursor.getLong(cursor.getColumnIndexOrThrow("id")),
-                email = cursor.getString(cursor.getColumnIndexOrThrow("email")),
-                password_hash = cursor.getString(cursor.getColumnIndexOrThrow("password_hash")),
-                firstname = cursor.getString(cursor.getColumnIndexOrThrow("firstname")),
-                father_lastname = cursor.getString(cursor.getColumnIndexOrThrow("father_lastname")),
-                mother_lastname = cursor.getString(cursor.getColumnIndexOrThrow("mother_lastname"))
-            )
-            cursor.close()
-            user
-        } else null
+        }
     }
 
     fun getSintomasPorDiagnostico(id_diagnostico: Long): List<SintomaUI> {

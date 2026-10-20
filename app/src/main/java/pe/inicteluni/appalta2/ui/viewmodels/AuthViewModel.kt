@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import pe.inicteluni.appalta2.data.AuthRepository
 import pe.inicteluni.appalta2.data.LoginResponseLocal
+import pe.inicteluni.appalta2.data.apiErrorMessage
 
 sealed class AuthState {
     object Idle: AuthState()
@@ -95,9 +96,11 @@ class AuthViewModel(private val repo: AuthRepository): ViewModel() {
             try {
                 val response = repo.forgotPassword(email)
                 if (response.isSuccessful) {
-                    _state.value = AuthState.Success("Correo de recuperación enviado.")
+                    _state.value = AuthState.Success("Solicitud de recuperación enviada.")
                 } else {
-                    _state.value = AuthState.Error("Error al enviar correo.")
+                    _state.value = AuthState.Error(
+                        apiErrorMessage(response.errorBody()?.string()) ?: "Error al enviar correo."
+                    )
                 }
             } catch (e: Exception) {
                 _state.value = AuthState.Error(e.message ?: "Error desconocido")

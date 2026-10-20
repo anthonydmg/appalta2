@@ -3,9 +3,8 @@ package pe.inicteluni.appalta2.data
 import android.content.Context
 import android.net.NetworkCapabilities
 import android.os.Build
-import retrofit2.HttpException
-
-import okio.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -13,11 +12,12 @@ import pe.inicteluni.appalta2.data.db.DatabaseManager
 import pe.inicteluni.appalta2.data.db.SharedPrefManager
 import pe.inicteluni.appalta2.network.ApiService
 import pe.inicteluni.appalta2.network.LoginRequest
-import pe.inicteluni.appalta2.network.RefreshRequest
 import pe.inicteluni.appalta2.network.RegisterRequest
 import pe.inicteluni.appalta2.network.ResendVerificationRequest
-import pe.inicteluni.appalta2.utils.hashPassword
+import pe.inicteluni.appalta2.network.TokenResponse
+import pe.inicteluni.appalta2.utils.PasswordHasher
 import retrofit2.Response
+import java.io.IOException
 
 /**
  * Mensaje de error de FastAPI: {"detail": "texto"} (400) o
@@ -35,6 +35,9 @@ internal fun apiErrorMessage(errorBody: String?): String? {
         null
     }
 }
+
+// El backend guarda y compara los correos en minúsculas
+internal fun normalizeEmail(email: String) = email.trim().lowercase()
 
 // funciona como un enum pero mas dinamico y usa herencia
 sealed class SessionResult {
@@ -58,22 +61,23 @@ class AuthRepository(
                     capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
         } else{
             // Para versiones antiguas
+            @Suppress("DEPRECATION")
             val networkInfo = connectivityManager.activeNetworkInfo
+            @Suppress("DEPRECATION")
             return networkInfo != null && networkInfo.isConnected
         }
     }
 
-    // Registro -> siempre online
-    suspend fun registerUser(email: String, password: String, firstName: String, fatherLast: String = "", motherLast: String = "", doi: String = "", cellphone: String = ""): Result<Unit> {
-        return try {
-            val req = RegisterRequest(email, password, firstName, fatherLast, motherLast, doi, cellphone)
-            val resp = api.register(req)
+    // Registro -> siempre online. bcrypt es costoso: todo el flujo corre fuera del hilo principal.
+    suspend fun registerUser(email: String, password: String, firstName: String, fatherLast: String = "", motherLast: String = "", doi: String = "", cellphone: String = ""): Result<Unit> = withContext(Dispatchers.IO) {
+        val normalizedEmail = normalizeEmail(email)
+        try {
+            val resp = api.register(RegisterRequest(normalizedEmail, password, firstName, fatherLast, motherLast, doi, cellphone))
             if (resp.isSuccessful){
-                prefs.saveActiveUser(email)
-                val hashedLocal = hashPassword(password)
+                prefs.saveActiveUser(normalizedEmail)
                 dbManager.insertUser(
-                    email = email,
-                    password_hash = hashedLocal,
+                    email = normalizedEmail,
+                    password_hash = PasswordHasher.hash(password),
                     fisrtname = firstName,
                     father_lastname = fatherLast,
                     mother_lastname = motherLast)
@@ -83,101 +87,78 @@ class AuthRepository(
                 val reason = apiErrorMessage(resp.errorBody()?.string())
                 Result.failure(Exception(reason ?: "Error Registro: ${resp.code()}"))
             }
-
         }catch (e: Exception){
             Result.failure(e)
         }
     }
 
-    suspend fun login(email: String, password: String): Result<LoginResponseLocal> {
-        val passwordHash = hashPassword(password)
-        val activeEmail = prefs.getActiveUser()
+    suspend fun login(email: String, password: String): Result<LoginResponseLocal> = withContext(Dispatchers.IO) {
+        val normalizedEmail = normalizeEmail(email)
+        if (!hasNetwork()) return@withContext loginLocal(normalizedEmail, password)
 
-        return if (hasNetwork()) {
-            try {
-                val resp = api.login(LoginRequest(email, password))
-                if (resp.isSuccessful && resp.body()!= null){
-                    val body = resp.body()!!
-                    // guardamos tokens
-                    prefs.saveTokens(body.access_token, body.refresh_token)
-                    prefs.saveActiveUser(email)
-
-                    val user = dbManager.getUser(email)
-                    if (user == null){
-
-                        dbManager.insertUser(
-                            fisrtname = body.user_info.firstname,
-                            father_lastname = body.user_info.father_lastname,
-                            mother_lastname = body.user_info.mother_lastname,
-                            email = email,
-                            password_hash = passwordHash
-                        )
-                    }else {
-                        dbManager.updateUserData(
-                            email = email,
-                            firstname = body.user_info.firstname,
-                            fatherLastname = body.user_info.father_lastname,
-                            motherLastname = body.user_info.mother_lastname,
-                        )
-
-                        if (user.password_hash != passwordHash){
-                            dbManager.updateUserPassword(email, passwordHash)
-                        }
-                    }
-
-                    val name = body.user_info.firstname
-
-                    return Result.success(LoginResponseLocal.Remote(email, name))
-
-                } else {
-                    val errorBody = resp.errorBody()?.string()
-                    when (resp.code()) {
-                        403 -> {
-                            if (errorBody?.contains("Correo no verificado") == true) {
-                                return Result.failure(Exception("UNVERIFIED"))
-                            }
-                        }
-                        401 -> {
-                            return Result.failure(Exception("INVALID_CREDENTIALS"))
-                        }
-
-                        422 -> {
-                            return Result.failure(Exception("Correo No Valido"))
-                        }
-                    }
-                    return Result.failure(Exception("Error del servidor: ${resp.code()}"))
-                }
-            } catch (e: HttpException){
-                // error de red: intentar login local (pero solo si email coincide con active_user_email)
-                val errorBody = e.response()?.errorBody()?.string()
-
-                if (e.code() == 403 && errorBody?.contains("Correo no verificado") == true) {
-                    return Result.failure(Exception("UNVERIFIED"))
-                } else {
-                    return  Result.failure(e)
-                }
-
-                /*if (activeEmail != null && activeEmail == email) {
-                    val local = dbManager.getUserByEmailAndPassword(email, passwordHash)
-                    if (local != null) return Result.success(LoginResponseLocal.Local(local.email, local.first_name))
-                    return Result.failure(Exception("Sin conexión y credenciales locales inválidas"))
-                } else {
-                    return Result.failure(Exception("Sin conexión y no hay usuario activo guardado"))
-                }*/
-
-            } catch (e: Exception) {
-                return Result.failure(e)
+        try {
+            val resp = api.login(LoginRequest(normalizedEmail, password))
+            val body = resp.body()
+            if (resp.isSuccessful && body != null) {
+                onRemoteLoginSuccess(normalizedEmail, password, body)
+                Result.success(LoginResponseLocal.Remote(normalizedEmail, body.user_info.firstname))
+            } else {
+                val errorBody = resp.errorBody()?.string()
+                Result.failure(Exception(when (resp.code()) {
+                    401 -> "INVALID_CREDENTIALS"
+                    403 -> if (errorBody?.contains("Correo no verificado") == true) "UNVERIFIED"
+                           else apiErrorMessage(errorBody) ?: "Acceso denegado"
+                    422 -> "Correo No Valido"
+                    // 429: "Demasiados intentos. Vuelve a intentarlo en N min."
+                    else -> apiErrorMessage(errorBody) ?: "Error del servidor: ${resp.code()}"
+                }))
             }
-        } else {
-            // NO HAY RED: validar localmente SOLO si coincide con active_user_email
-            //if (activeEmail != null && activeEmail == email) {
-                val local = dbManager.getUserByEmailAndPassword(email, passwordHash)
-                if (local != null) return Result.success(LoginResponseLocal.Local(local.email, local.firstname))
-                return Result.failure(Exception("Credenciales locales inválidas"))
-            //} else {
-                //return Result.failure(Exception("No hay internet y este no es el usuario activo"))
-            //}
+        } catch (e: IOException) {
+            // Hay red pero el servidor no responde (p. ej. señal débil en campo): se intenta el acceso local
+            loginLocal(normalizedEmail, password).takeIf { it.isSuccess } ?: Result.failure(e)
+        } catch (e: Exception) {
+            Result.failure(e)
         }
+    }
+
+    // Guarda la sesión y deja la contraseña local en bcrypt para poder ingresar sin conexión
+    private fun onRemoteLoginSuccess(email: String, password: String, body: TokenResponse) {
+        prefs.saveTokens(body.access_token, body.refresh_token)
+        prefs.saveActiveUser(email)
+
+        val user = dbManager.getUser(email)
+        if (user == null) {
+            dbManager.insertUser(
+                fisrtname = body.user_info.firstname,
+                father_lastname = body.user_info.father_lastname,
+                mother_lastname = body.user_info.mother_lastname,
+                email = email,
+                password_hash = PasswordHasher.hash(password)
+            )
+            return
+        }
+        dbManager.updateUserData(
+            email = email,
+            firstname = body.user_info.firstname,
+            fatherLastname = body.user_info.father_lastname,
+            motherLastname = body.user_info.mother_lastname,
+        )
+        // Contraseña cambiada en el servidor o hash antiguo (SHA-256): se guarda el bcrypt actual
+        if (PasswordHasher.needsRehash(user.password_hash) || !PasswordHasher.verify(password, user.password_hash)) {
+            dbManager.updateUserPassword(email, PasswordHasher.hash(password))
+        }
+    }
+
+    // Sin conexión: solo cuentas que ya ingresaron online en este teléfono
+    private fun loginLocal(email: String, password: String): Result<LoginResponseLocal> {
+        val local = dbManager.getUser(email)
+        if (local == null || !PasswordHasher.verify(password, local.password_hash)) {
+            return Result.failure(Exception("Credenciales locales inválidas"))
+        }
+        if (PasswordHasher.needsRehash(local.password_hash)) {
+            dbManager.updateUserPassword(local.email, PasswordHasher.hash(password))
+        }
+        return Result.success(LoginResponseLocal.Local(local.email, local.firstname))
     }
 
     // Restaurar sesión en Splash: si hay tokens e internet, intentar refresh -> Authenticated; si no -> Unauthenticated
@@ -193,6 +174,7 @@ class AuthRepository(
                 prefs.saveTokens(body.access_token, body.refresh_token)
                 SessionResult.Authenticated
             } else {
+                // Token vencido o contraseña cambiada en otro dispositivo: hay que volver a ingresar
                 prefs.clearTokens()
                 SessionResult.Unauthenticated
             }
@@ -207,11 +189,11 @@ class AuthRepository(
     }
 
     suspend fun resendVerification(email: String): Response<Unit> {
-        return api.resendVerification(ResendVerificationRequest(email))
+        return api.resendVerification(ResendVerificationRequest(normalizeEmail(email)))
     }
 
     suspend fun forgotPassword(email: String): Response<Unit> {
-        return api.forgotPassword(mapOf("email" to email))
+        return api.forgotPassword(mapOf("email" to normalizeEmail(email)))
     }
 }
 

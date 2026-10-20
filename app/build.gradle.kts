@@ -88,6 +88,7 @@ dependencies {
     implementation(libs.maplibre.android)
     implementation(libs.vico.compose)
     implementation(libs.vico.compose.m3)
+    implementation(libs.bcrypt)
     testImplementation(libs.junit)
     // org.json real para tests JVM (en android.jar es un stub sin implementación)
     testImplementation("org.json:json:20240303")
