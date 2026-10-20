@@ -3,7 +3,6 @@ package pe.inicteluni.appalta2.data.db
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
-import pe.inicteluni.appalta2.utils.hashPassword
 
 class AppDatabase(context: Context):
     SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
@@ -61,31 +60,6 @@ class AppDatabase(context: Context):
                 )
             """.trimIndent()
         )
-        val passwordAdmin = hashPassword("Inictel123.")
-
-        db.execSQL(
-            """
-        INSERT INTO users (
-            email,
-            password_hash,
-            firstname,
-            father_lastname,
-            mother_lastname,
-            device_id,
-            is_verified
-        ) VALUES (?, ?, ?, ?, ?, ?, ?)
-        """.trimIndent(),
-                arrayOf<Any?>(
-                    "admin.palta2@inictel-uni.edu.pe",
-                    passwordAdmin,
-                    "admin",
-                    "palta2",
-                    "didt",
-                    null,
-                    1
-                )
-            )
-
         // Tabla Diagnostico
         db.execSQL(
             """
@@ -118,6 +92,15 @@ class AppDatabase(context: Context):
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion >= 29) {
+            // 29 -> 30: la cuenta admin precargada tenía una contraseña fija conocida (login offline
+            // en cualquier equipo). Se invalida su contraseña sin borrar el historial de diagnósticos:
+            // "!" nunca coincide con un hash SHA-256; un login online válido la vuelve a guardar.
+            db.execSQL("UPDATE users SET password_hash = '!' WHERE email = 'admin.palta2@inictel-uni.edu.pe'")
+            return
+        }
+        // Versiones muy antiguas: esquema incompatible, se recrea desde cero
+        db.execSQL("DROP TABLE IF EXISTS sintoma_detectado")
         db.execSQL("DROP TABLE IF EXISTS diagnostico")
         db.execSQL("DROP TABLE IF EXISTS imagen")
         db.execSQL("DROP TABLE IF EXISTS clase_diagnostico")
@@ -133,7 +116,7 @@ class AppDatabase(context: Context):
 
     companion object {
         const val DATABASE_NAME = "app_database.db"
-        const val DATABASE_VERSION = 29
+        const val DATABASE_VERSION = 30
 
     }
 }

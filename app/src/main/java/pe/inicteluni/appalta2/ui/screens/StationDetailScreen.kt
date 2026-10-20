@@ -206,32 +206,7 @@ fun MapSectionCard(
     //val stationLocation = LatLng(-12.083875783928, -76.99706580385)
     var mapLibreMap by remember { mutableStateOf<MapLibreMap?>(null) }
 
-//    LaunchedEffect(Unit) {
-//        MapLibre.getInstance(context)
-//    }
     val mapView =  rememberMapViewWithLifecycle()
-
-    //Estilo JSON de ArcGIS (Idéntico, el motor sigue siendo el mismo)
-
-//    val arcGisStyleJson = """
-//        {
-//          "version": 8,
-//          "sources": {
-//            "osm": {
-//              "type": "raster",
-//              "tiles": ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-//              "tileSize": 256
-//            }
-//          },
-//          "layers": [
-//            {
-//              "id": "osm-layer",
-//              "type": "raster",
-//              "source": "osm"
-//            }
-//          ]
-//        }
-//        """.trimIndent()
 
     val arcGisStyleJson = """
         {
@@ -318,27 +293,6 @@ fun MapSectionCard(
                     .clip(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))
                     .background(Color(0xFFF4F7F5))
             ){
-//                AndroidView(
-//                    modifier = Modifier.fillMaxSize(),
-//                    factory = {
-//                        mapView.apply {
-//                            getMapAsync { map ->
-//                                mapLibreMap = map  // Guardamos la referencia para los botones de zoom
-//                                map.setStyle(arcGisStyleJson){ style ->
-//                                    map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
-//                                        .target(stationLocation)
-//                                        .zoom(12.5)
-//                                        .build()
-//                                }
-//
-//                                // Ocultar el logo de MapLibre si interfiere con tu diseño
-//                                map.uiSettings.isLogoEnabled = false
-//                                map.uiSettings.isAttributionEnabled = false
-//                                map.uiSettings.isCompassEnabled = false
-//                            }
-//                        }
-//                    }
-//                )
                 var pulseAnimator by remember { mutableStateOf<ValueAnimator?>(null) }
 
                 AndroidView(
@@ -460,64 +414,6 @@ fun MapSectionCard(
                         tint = Color.Black
                     )
                 }
-
-//                Canvas(modifier = Modifier.fillMaxSize()) {
-//                    val dotRadius = 2f
-//                    val spacing = 50f
-//                    for (x in 0..size.width.toInt() step spacing.toInt()) {
-//                        for (y in 0..size.height.toInt() step spacing.toInt()) {
-//                            drawCircle(
-//                                color = Color.LightGray.copy(alpha = 0.5f),
-//                                radius = dotRadius,
-//                                center = Offset(x.toFloat(), y.toFloat())
-//                            )
-//                        }
-//                    }
-//
-//                    drawCircle(
-//                        color = PrimaryGreen.copy(alpha = 0.15f),
-//                        radius = 60f,
-//                        center = center
-//                    )
-//                    drawCircle(
-//                        color = PrimaryGreen,
-//                        radius = 16f,
-//                        center = center
-//                    )
-//                }
-//
-//                //Botones de Zoom (+ / -)
-//                Column(
-//                    modifier = Modifier
-//                        .align(Alignment.BottomEnd)
-//                        .padding(12.dp)
-//                        .background(Color.White, RoundedCornerShape(6.dp))
-//                        .border(1.dp, CardBorderGray, RoundedCornerShape(6.dp))
-//                ) {
-//                    Icon(
-//                        imageVector = Icons.Rounded.Add,
-//                        contentDescription = "Acercar",
-//                        modifier = Modifier
-//                            .size(32.dp)
-//                            .clickable { }
-//                            .padding(6.dp),
-//                        tint = Color.Black
-//                    )
-//                    HorizontalDivider(
-//                        modifier = Modifier.width(32.dp),
-//                        color = CardBorderGray,
-//                        thickness = 1.dp
-//                    )
-//                    Icon(
-//                        imageVector = Icons.Rounded.Clear,
-//                        contentDescription = "Alejar",
-//                        modifier = Modifier
-//                            .size(32.dp)
-//                            .clickable { }
-//                            .padding(6.dp),
-//                        tint = Color.Black
-//                    )
-//                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
