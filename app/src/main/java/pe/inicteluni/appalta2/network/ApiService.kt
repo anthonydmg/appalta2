@@ -23,9 +23,6 @@ data class RegisterRequest(
    val cellphone: String
 )
 
-data class RefreshRequest(
-    val refresh_token: String)
-
 data class UserInfo(
     val firstname: String,
     val father_lastname: String,

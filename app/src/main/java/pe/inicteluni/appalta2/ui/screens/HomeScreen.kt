@@ -20,7 +20,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -91,12 +91,6 @@ fun HomeScreen(navController : NavController,
         navController.navigate("photoPreview/$encodedUri/$id_diagnostico")
     }
 
-    /*val diagnosticos = listOf(
-        Diagnostico("Arañita Roja", "15 de Julio, 2025", R.drawable.example_capture),
-        Diagnostico("Arañita Roja", "18 de Julio, 2025", R.drawable.example_capture),
-        Diagnostico("Arañita Roja", "22 de Julio, 2025", R.drawable.example_capture),
-        Diagnostico("Arañita Roja", "24 de Julio, 2025", R.drawable.example_capture),
-    )*/
 
     Column(
             modifier = Modifier
@@ -178,7 +172,7 @@ fun HomeScreen(navController : NavController,
                                     )
                                 }
 
-                                Divider(color = Color(0xFFE0E0E0), thickness = 1.dp)
+                                HorizontalDivider(color = Color(0xFFE0E0E0), thickness = 1.dp)
 
                                 // Opción: Log out / Cerrar sesión
                                 Row(

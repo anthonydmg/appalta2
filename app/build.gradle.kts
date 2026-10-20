@@ -47,7 +47,6 @@ android {
         versionCode = 1
         versionName = "1.0.0"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -117,11 +116,8 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
-    implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material.icons.extended)
-    implementation(libs.androidx.material2)
     implementation(libs.androidx.material3)
-    implementation(libs.androidx.material3.window.size)
     implementation(libs.androidx.material3.adaptive)
     implementation(libs.androidx.navigation.navigation.compose)
     implementation(libs.io.coil.compose)
@@ -130,15 +126,8 @@ dependencies {
     implementation(libs.retrofit2.gson)
     implementation(libs.maplibre.android)
     implementation(libs.vico.compose)
-    implementation(libs.vico.compose.m3)
     implementation(libs.bcrypt)
     testImplementation(libs.junit)
     // org.json real para tests JVM (en android.jar es un stub sin implementación)
     testImplementation("org.json:json:20240303")
-    androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.ui.test.junit4)
-    debugImplementation(libs.androidx.ui.tooling)
-    debugImplementation(libs.androidx.ui.test.manifest)
 }

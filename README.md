@@ -10,7 +10,7 @@
 [![LiteRT](https://img.shields.io/badge/IA-LiteRT%20on--device-FF6F00?logo=tensorflow&logoColor=white)](https://ai.google.dev/edge/litert)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Desarrollado por **[velardesoft](https://github.com/velardesoft)**
+Desarrollado por el **equipo de [INICTEL-UNI](https://github.com/pdsiia-inictel-uni)**
 
 </div>
 
@@ -91,9 +91,10 @@ app/src/main/java/pe/inicteluni/appalta2/
 ./gradlew testDebugUnitTest
 ```
 
-## 👨‍💻 Autor
+## 👥 Equipo
 
-Desarrollado por **[velardesoft](https://github.com/velardesoft)**.
+Desarrollado por el **equipo de [INICTEL-UNI](https://github.com/pdsiia-inictel-uni)** — Instituto
+Nacional de Investigación y Capacitación de Telecomunicaciones, Universidad Nacional de Ingeniería.
 
 ## 📄 Licencia
 
