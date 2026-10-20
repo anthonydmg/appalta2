@@ -13,3 +13,9 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+
+# Variables de entorno: solo se versiona la plantilla
+.env
+.env.*
+!.env.example

@@ -49,6 +49,7 @@ import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.geojson.Point
 import pe.inicteluni.appalta2.R
 import pe.inicteluni.appalta2.network.StationResponse
+import pe.inicteluni.appalta2.network.batteryPercent
 import pe.inicteluni.appalta2.network.humidity
 import pe.inicteluni.appalta2.network.pressure
 import pe.inicteluni.appalta2.network.soilMoisture
@@ -186,6 +187,16 @@ fun StationDetailScreen(onBackClick: () -> Unit,
 
 }
 
+val BatteryLowAmber = Color(0xFFF9A825)
+
+// Verde con carga normal, ámbar a partir de 50 %, rojo a partir de 20 %, gris sin datos
+fun batteryColor(percent: Int?): Color = when {
+    percent == null -> TextGray
+    percent <= 20 -> OfflineRed
+    percent <= 50 -> BatteryLowAmber
+    else -> PrimaryGreen
+}
+
 @Composable
 fun MapSectionCard(
     station: StationResponse?
@@ -253,7 +264,9 @@ fun MapSectionCard(
                         color = TextGray
                     )
                 }
-                // Badge de Batería
+                // Badge de Batería (reportada por la estación en %)
+                val battery = station?.batteryPercent()
+                val batteryColor = batteryColor(battery)
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -263,17 +276,16 @@ fun MapSectionCard(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.icon_batery),
-                        //imageVector = Icons.Rounded.AccountBox,
-                        contentDescription = "Batería",
-                        tint = PrimaryGreen,
+                        contentDescription = battery?.let { "Batería $it%" } ?: "Batería sin datos",
+                        tint = batteryColor,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "92%",
+                        text = battery?.let { "$it%" } ?: "--",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = PrimaryGreen
+                        color = batteryColor
                     )
 
                     Spacer(modifier = Modifier.width(12.dp))

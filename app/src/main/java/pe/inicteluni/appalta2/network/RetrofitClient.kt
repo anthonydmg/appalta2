@@ -11,8 +11,8 @@ import java.util.concurrent.TimeUnit
  * de OkHttp en lugar de crear uno nuevo cada vez que se recrea la Activity.
  */
 object RetrofitClient {
-    // Se define en app/build.gradle.kts: debug -> backend local, release -> producción
-    private val BASE_URL = BuildConfig.BASE_URL
+    // API_BASE_URL de .env (debug) o .env.production (release); plantilla: .env.example
+    private val BASE_URL = BuildConfig.API_BASE_URL
 
     private val baseClient: OkHttpClient by lazy {
         OkHttpClient.Builder()

@@ -1,9 +1,30 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+}
+
+// ---------------------------------------------------------------------
+// Variables de entorno de la app: env.properties (local, fuera de git).
+// Plantilla documentada: env.properties.example. Prioridad: variable del
+// sistema (CI) > env.properties > valor por defecto.
+// ---------------------------------------------------------------------
+val envProperties = Properties().apply {
+    rootProject.file("env.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+
+fun envValue(name: String, default: String): String =
+    (System.getenv(name) ?: envProperties.getProperty(name) ?: default).trim()
+
+// URL base del API con "/" final (Retrofit la exige) y HTTPS fuera de debug
+fun apiBaseUrl(name: String, default: String, requireHttps: Boolean): String {
+    val url = envValue(name, default)
+    require(url.endsWith("/")) { "$name debe terminar en \"/\" (m): $url" }
+    require(!requireHttps || url.startsWith("https://")) { "$name debe usar https:// en release: $url" }
+    return "\"$url\""
 }
 
 android {
@@ -18,17 +39,17 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        // URL del backend en producción
-        buildConfigField("String", "BASE_URL", "\"https://proyectos-didt.inictel-uni.edu.pe/api/palta/\"")
     }
 
     buildTypes {
         debug {
-            // Backend local: 10.0.2.2 es el "localhost" de la PC vista desde el emulador de Android
-            buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:8000/api/\"")
+            // Backend local. Emulador: 10.0.2.2 es el "localhost" de la PC; teléfono físico: IP de la PC
+            buildConfigField("String", "API_BASE_URL",
+                apiBaseUrl("API_BASE_URL_DEBUG", "http://10.0.2.2:8000/api/", requireHttps = false))
         }
         release {
+            buildConfigField("String", "API_BASE_URL",
+                apiBaseUrl("API_BASE_URL_RELEASE", "https://proyectos-didt.inictel-uni.edu.pe/api/palta/", requireHttps = true))
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
