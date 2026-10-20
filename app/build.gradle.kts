@@ -8,24 +8,32 @@ plugins {
 }
 
 // ---------------------------------------------------------------------
-// Variables de entorno de la app: env.properties (local, fuera de git).
-// Plantilla documentada: env.properties.example. Prioridad: variable del
-// sistema (CI) > env.properties > valor por defecto.
+// Variables de entorno (mismo esquema que el backend), en la raíz del proyecto:
+//   .env             build debug   (fuera de git)
+//   .env.production  build release (fuera de git)
+//   .env.example     plantilla única (en git)
+// Prioridad: variable del sistema (CI) > archivo > valor por defecto.
 // ---------------------------------------------------------------------
-val envProperties = Properties().apply {
-    rootProject.file("env.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+fun loadEnvFile(name: String) = Properties().apply {
+    rootProject.file(name).takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
-fun envValue(name: String, default: String): String =
-    (System.getenv(name) ?: envProperties.getProperty(name) ?: default).trim()
+val debugEnv = loadEnvFile(".env")
+val releaseEnv = loadEnvFile(".env.production")
 
-// URL base del API con "/" final (Retrofit la exige) y HTTPS fuera de debug
-fun apiBaseUrl(name: String, default: String, requireHttps: Boolean): String {
-    val url = envValue(name, default)
-    require(url.endsWith("/")) { "$name debe terminar en \"/\" (m): $url" }
-    require(!requireHttps || url.startsWith("https://")) { "$name debe usar https:// en release: $url" }
+fun Properties.value(name: String): String? =
+    (System.getenv(name) ?: getProperty(name))?.trim()?.takeIf { it.isNotEmpty() && "REEMPLAZAR" !in it }
+
+// URL base del API con "/" final (Retrofit la exige); en release solo HTTPS
+fun apiBaseUrl(env: Properties, file: String, default: String, requireHttps: Boolean): String {
+    val url = env.value("API_BASE_URL") ?: default
+    require(url.endsWith("/")) { "API_BASE_URL debe terminar en \"/\" ($file): $url" }
+    require(!requireHttps || url.startsWith("https://")) { "API_BASE_URL debe usar https:// ($file): $url" }
     return "\"$url\""
 }
+
+// Firma del release (Play Store). Sin estas variables el APK/AAB release sale sin firmar.
+val releaseKeystore = releaseEnv.value("RELEASE_KEYSTORE_FILE")?.let { rootProject.file(it) }
 
 android {
     namespace = "pe.inicteluni.appalta2"
@@ -35,21 +43,36 @@ android {
         applicationId = "pe.inicteluni.appalta2"
         minSdk = 24
         targetSdk = 35
+        // Subir versionCode en cada publicación en Play Store
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            require(releaseKeystore.exists()) { "RELEASE_KEYSTORE_FILE no existe (.env.production): $releaseKeystore" }
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = releaseEnv.value("RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = releaseEnv.value("RELEASE_KEY_ALIAS")
+                keyPassword = releaseEnv.value("RELEASE_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         debug {
             // Backend local. Emulador: 10.0.2.2 es el "localhost" de la PC; teléfono físico: IP de la PC
             buildConfigField("String", "API_BASE_URL",
-                apiBaseUrl("API_BASE_URL_DEBUG", "http://10.0.2.2:8000/api/", requireHttps = false))
+                apiBaseUrl(debugEnv, ".env", "http://10.0.2.2:8000/api/", requireHttps = false))
         }
         release {
             buildConfigField("String", "API_BASE_URL",
-                apiBaseUrl("API_BASE_URL_RELEASE", "https://proyectos-didt.inictel-uni.edu.pe/api/palta/", requireHttps = true))
+                apiBaseUrl(releaseEnv, ".env.production", "https://proyectos-didt.inictel-uni.edu.pe/api/palta/", requireHttps = true))
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+            // R8 desactivado hasta probar en dispositivo las reglas de Gson/Retrofit/LiteRT (proguard-rules.pro)
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -61,7 +84,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
-
 
     buildFeatures {
         compose = true

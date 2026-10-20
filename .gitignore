@@ -19,3 +19,7 @@ local.properties
 .env
 .env.*
 !.env.example
+
+# Claves de firma del release (nunca en git)
+*.jks
+*.keystore

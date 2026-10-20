@@ -2,9 +2,7 @@ package pe.inicteluni.appalta2.data.db
 
 import android.content.Context
 import android.content.ContentValues
-import android.provider.ContactsContract.CommonDataKinds.Email
 import androidx.core.database.getStringOrNull
-import com.google.android.play.core.assetpacks.cu
 import pe.inicteluni.appalta2.data.models.DiagnoseClass
 import pe.inicteluni.appalta2.data.models.Diagnostico
 import pe.inicteluni.appalta2.data.models.User
