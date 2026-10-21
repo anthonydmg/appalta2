@@ -12,6 +12,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -25,6 +26,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import pe.inicteluni.appalta2.R
+import pe.inicteluni.appalta2.ui.viewmodels.ChatViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.StationViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.UserViewModel
 
@@ -33,6 +35,7 @@ fun MainScreen(
     navController: NavHostController,
     userViewModel: UserViewModel,
     stationViewModel: StationViewModel,
+    chatViewModel: ChatViewModel,
     onLogout: () -> Unit){
     val innerNavController = rememberNavController()
     val backStackEntry by innerNavController.currentBackStackEntryAsState()
@@ -121,8 +124,22 @@ fun MainScreen(
                         onMetricClick = { metricId ->
                             innerNavController.navigate("history/$metricId")
                         },
+                        onAskAiClick = { innerNavController.navigate("station-chat") },
                         viewModel = stationViewModel
                     )
+                }
+
+                // Chat del asistente IA: pantalla completa (sin barra inferior)
+                composable("station-chat") {
+                    val station by stationViewModel.selectedStation.collectAsState()
+                    station?.let {
+                        StationChatScreen(
+                            stationCode = it.station_code,
+                            stationName = it.name,
+                            viewModel = chatViewModel,
+                            onBackClick = { innerNavController.popBackStack() }
+                        )
+                    }
                 }
 
                 composable("history/{metricId}") { backStackEntry ->

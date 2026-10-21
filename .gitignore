@@ -1,15 +1,21 @@
 *.iml
 .gradle
 /local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
+# Configuración del IDE (Android Studio): es de cada desarrollador
+/.idea/
 .DS_Store
 /build
 /captures
 .externalNativeBuild
 .cxx
 local.properties
+
+
+# Variables de entorno: solo se versiona la plantilla
+.env
+.env.*
+!.env.example
+
+# Claves de firma del release (nunca en git)
+*.jks
+*.keystore

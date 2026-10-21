@@ -56,8 +56,9 @@ fun ForgotPasswordScreen(
 
     if (showSuccessDialog) {
         SuccessDialog(
-            title = "Correo enviado",
-            message = "Te hemos enviado un enlace para restablecer tu contraseña.",
+            title = "Revisa tu correo",
+            // El backend responde igual exista o no la cuenta (no revela qué correos están registrados)
+            message = "Si el correo está registrado, te enviaremos un enlace para restablecer tu contraseña.",
             onDismiss = {
                 showSuccessDialog = false
                 goToLogin()

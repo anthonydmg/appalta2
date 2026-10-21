@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Release: solo HTTPS. La versión debug (src/debug/res/xml/) permite HTTP hacia el backend local. -->
 <network-security-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <!-- Tu IP local -->
-        <domain includeSubdomains="true">10.131.100.122</domain>
-    </domain-config>
+    <base-config cleartextTrafficPermitted="false" />
 </network-security-config>

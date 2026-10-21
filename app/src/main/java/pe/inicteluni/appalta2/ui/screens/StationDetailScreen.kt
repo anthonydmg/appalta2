@@ -1,8 +1,18 @@
 package pe.inicteluni.appalta2.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -18,11 +28,17 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -49,6 +65,7 @@ import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.geojson.Point
 import pe.inicteluni.appalta2.R
 import pe.inicteluni.appalta2.network.StationResponse
+import pe.inicteluni.appalta2.network.batteryPercent
 import pe.inicteluni.appalta2.network.humidity
 import pe.inicteluni.appalta2.network.pressure
 import pe.inicteluni.appalta2.network.soilMoisture
@@ -87,11 +104,23 @@ val SoilHumIconTint = Color(0xFF827717)
 @Composable
 fun StationDetailScreen(onBackClick: () -> Unit,
                         viewModel: StationViewModel,
-                        onMetricClick: (String) -> Unit) {
+                        onMetricClick: (String) -> Unit,
+                        onAskAiClick: () -> Unit) {
 
     val station by viewModel.selectedStation.collectAsState()
 
     val refreshing by viewModel.refreshing.collectAsState()
+
+    val scrollState = rememberScrollState()
+    // Burbuja de ayuda del asistente: una vez por visita; se oculta sola o al hacer scroll
+    var showAssistantHint by rememberSaveable { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        delay(ASSISTANT_HINT_MS)
+        showAssistantHint = false
+    }
+    LaunchedEffect(scrollState.isScrollInProgress) {
+        if (scrollState.isScrollInProgress) showAssistantHint = false
+    }
 
     LaunchedEffect(station?.station_code) {
 
@@ -107,6 +136,11 @@ fun StationDetailScreen(onBackClick: () -> Unit,
         containerColor = BackgroundGray,
         topBar = {
             CustomTopBar(onBackClick = onBackClick)
+        },
+        floatingActionButton = {
+            if (station != null) {
+                AssistantFab(showHint = showAssistantHint, onClick = onAskAiClick)
+            }
         }
     ) { paddingValues ->
 
@@ -114,7 +148,7 @@ fun StationDetailScreen(onBackClick: () -> Unit,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal =20.dp)
         ) {
             Spacer(modifier = Modifier.height(16.dp))
@@ -172,12 +206,23 @@ fun StationDetailScreen(onBackClick: () -> Unit,
             ConditionsGrid( station = station,
                             onMetricClick)
 
-            Spacer(modifier = Modifier.height(32.dp))
+            // Espacio para que el botón flotante del asistente no tape la última tarjeta
+            Spacer(modifier = Modifier.height(104.dp))
         }
 
 
     }
 
+}
+
+val BatteryLowAmber = Color(0xFFF9A825)
+
+// Verde con carga normal, ámbar a partir de 50 %, rojo a partir de 20 %, gris sin datos
+fun batteryColor(percent: Int?): Color = when {
+    percent == null -> TextGray
+    percent <= 20 -> OfflineRed
+    percent <= 50 -> BatteryLowAmber
+    else -> PrimaryGreen
 }
 
 @Composable
@@ -200,32 +245,7 @@ fun MapSectionCard(
     //val stationLocation = LatLng(-12.083875783928, -76.99706580385)
     var mapLibreMap by remember { mutableStateOf<MapLibreMap?>(null) }
 
-//    LaunchedEffect(Unit) {
-//        MapLibre.getInstance(context)
-//    }
     val mapView =  rememberMapViewWithLifecycle()
-
-    //Estilo JSON de ArcGIS (Idéntico, el motor sigue siendo el mismo)
-
-//    val arcGisStyleJson = """
-//        {
-//          "version": 8,
-//          "sources": {
-//            "osm": {
-//              "type": "raster",
-//              "tiles": ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-//              "tileSize": 256
-//            }
-//          },
-//          "layers": [
-//            {
-//              "id": "osm-layer",
-//              "type": "raster",
-//              "source": "osm"
-//            }
-//          ]
-//        }
-//        """.trimIndent()
 
     val arcGisStyleJson = """
         {
@@ -272,7 +292,9 @@ fun MapSectionCard(
                         color = TextGray
                     )
                 }
-                // Badge de Batería
+                // Badge de Batería (reportada por la estación en %)
+                val battery = station?.batteryPercent()
+                val batteryColor = batteryColor(battery)
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -282,17 +304,16 @@ fun MapSectionCard(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.icon_batery),
-                        //imageVector = Icons.Rounded.AccountBox,
-                        contentDescription = "Batería",
-                        tint = PrimaryGreen,
+                        contentDescription = battery?.let { "Batería $it%" } ?: "Batería sin datos",
+                        tint = batteryColor,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "92%",
+                        text = battery?.let { "$it%" } ?: "--",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = PrimaryGreen
+                        color = batteryColor
                     )
 
                     Spacer(modifier = Modifier.width(12.dp))
@@ -312,27 +333,6 @@ fun MapSectionCard(
                     .clip(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))
                     .background(Color(0xFFF4F7F5))
             ){
-//                AndroidView(
-//                    modifier = Modifier.fillMaxSize(),
-//                    factory = {
-//                        mapView.apply {
-//                            getMapAsync { map ->
-//                                mapLibreMap = map  // Guardamos la referencia para los botones de zoom
-//                                map.setStyle(arcGisStyleJson){ style ->
-//                                    map.cameraPosition = org.maplibre.android.camera.CameraPosition.Builder()
-//                                        .target(stationLocation)
-//                                        .zoom(12.5)
-//                                        .build()
-//                                }
-//
-//                                // Ocultar el logo de MapLibre si interfiere con tu diseño
-//                                map.uiSettings.isLogoEnabled = false
-//                                map.uiSettings.isAttributionEnabled = false
-//                                map.uiSettings.isCompassEnabled = false
-//                            }
-//                        }
-//                    }
-//                )
                 var pulseAnimator by remember { mutableStateOf<ValueAnimator?>(null) }
 
                 AndroidView(
@@ -455,64 +455,6 @@ fun MapSectionCard(
                     )
                 }
 
-//                Canvas(modifier = Modifier.fillMaxSize()) {
-//                    val dotRadius = 2f
-//                    val spacing = 50f
-//                    for (x in 0..size.width.toInt() step spacing.toInt()) {
-//                        for (y in 0..size.height.toInt() step spacing.toInt()) {
-//                            drawCircle(
-//                                color = Color.LightGray.copy(alpha = 0.5f),
-//                                radius = dotRadius,
-//                                center = Offset(x.toFloat(), y.toFloat())
-//                            )
-//                        }
-//                    }
-//
-//                    drawCircle(
-//                        color = PrimaryGreen.copy(alpha = 0.15f),
-//                        radius = 60f,
-//                        center = center
-//                    )
-//                    drawCircle(
-//                        color = PrimaryGreen,
-//                        radius = 16f,
-//                        center = center
-//                    )
-//                }
-//
-//                //Botones de Zoom (+ / -)
-//                Column(
-//                    modifier = Modifier
-//                        .align(Alignment.BottomEnd)
-//                        .padding(12.dp)
-//                        .background(Color.White, RoundedCornerShape(6.dp))
-//                        .border(1.dp, CardBorderGray, RoundedCornerShape(6.dp))
-//                ) {
-//                    Icon(
-//                        imageVector = Icons.Rounded.Add,
-//                        contentDescription = "Acercar",
-//                        modifier = Modifier
-//                            .size(32.dp)
-//                            .clickable { }
-//                            .padding(6.dp),
-//                        tint = Color.Black
-//                    )
-//                    HorizontalDivider(
-//                        modifier = Modifier.width(32.dp),
-//                        color = CardBorderGray,
-//                        thickness = 1.dp
-//                    )
-//                    Icon(
-//                        imageVector = Icons.Rounded.Clear,
-//                        contentDescription = "Alejar",
-//                        modifier = Modifier
-//                            .size(32.dp)
-//                            .clickable { }
-//                            .padding(6.dp),
-//                        tint = Color.Black
-//                    )
-//                }
-
                 Spacer(modifier = Modifier.height(16.dp))
 
 
@@ -523,6 +465,81 @@ fun MapSectionCard(
 }
 
 
+
+// Tiempo que la burbuja de ayuda queda visible al entrar a la estación
+private const val ASSISTANT_HINT_MS = 6_000L
+
+// Botón flotante que abre el chat del asistente IA de esta estación: la mascota AgriSense,
+// sin fondo, con una burbuja de ayuda al entrar a la pantalla.
+@Composable
+fun AssistantFab(showHint: Boolean, onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(targetValue = if (pressed) 0.9f else 1f, label = "assistantFabScale")
+    // Arranca oculta para que la burbuja entre con animación
+    val hintState = remember { MutableTransitionState(false) }
+    hintState.targetState = showHint
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        AnimatedVisibility(
+            visibleState = hintState,
+            enter = fadeIn() + slideInHorizontally { it / 3 },
+            exit = fadeOut() + slideOutHorizontally { it / 3 }
+        ) {
+            Surface(
+                onClick = onClick,
+                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 4.dp),
+                color = Color.White,
+                shadowElevation = 4.dp,
+                modifier = Modifier.padding(end = 4.dp)
+            ) {
+                Text(
+                    text = "¡Pregúntame!",
+                    color = PrimaryGreen,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                )
+            }
+        }
+
+        Box(
+            contentAlignment = Alignment.BottomCenter,
+            modifier = Modifier
+                .size(72.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onClick
+                )
+        ) {
+            // Sombra en el "suelo": el robot parece flotar sobre el contenido
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .graphicsLayer {
+                        scaleY = 0.2f
+                        transformOrigin = TransformOrigin(0.5f, 1f)
+                    }
+                    .background(
+                        Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.28f), Color.Transparent))
+                    )
+            )
+            Image(
+                painter = painterResource(R.drawable.ic_chat_assistant),
+                contentDescription = "Abrir asistente AgriSense",
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = 4.dp)
+            )
+        }
+    }
+}
 
 @Composable
 fun CustomTopBar(onBackClick: () -> Unit) {

@@ -21,10 +21,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.TopAppBar
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Icon
@@ -62,6 +65,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PhotoPreviewScreen(uri: String, id_diagnostico: Long, navController: NavController) {
     val context = LocalContext.current
@@ -107,14 +111,15 @@ fun PhotoPreviewScreen(uri: String, id_diagnostico: Long, navController: NavCont
         verticalArrangement = Arrangement.Top
     ) {
         TopAppBar(
-            title = { Text("Diagnóstico", color = Color.White) },
+            title = { Text("Diagnóstico", color = Color.Black) },
             navigationIcon = {
                 IconButton(onClick = { navController.popBackStack() }) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "Volver", tint = Color.Black)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = Color.Black)
                 }
             },
-            backgroundColor = Color.White,
-            elevation = 0.dp
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White),
+            // Sin el margen de la barra de estado: lo maneja la pantalla contenedora (igual que antes)
+            windowInsets = WindowInsets(0)
         )
 
         // Imagen
@@ -282,7 +287,7 @@ fun PhotoPreviewScreen(uri: String, id_diagnostico: Long, navController: NavCont
 
                     // RECOMENDACIONES ESPECÍFICAS
                     if (diagnose_cls.titulo_recomendacion_1 != null) {
-                        Divider(color = Color(0xFFEEEEEE), thickness = 1.dp)
+                        HorizontalDivider(color = Color(0xFFEEEEEE), thickness = 1.dp)
                         Spacer(modifier = Modifier.height(24.dp))
 
                         Row(verticalAlignment = Alignment.CenterVertically) {

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo en builds debug: permite HTTP hacia el backend local (emulador 10.0.2.2 o la IP de la PC
+     configurada en .env) sin tener que listar cada IP. Release usa src/main/res/xml/. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

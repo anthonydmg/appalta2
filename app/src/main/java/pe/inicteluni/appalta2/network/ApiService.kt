@@ -6,6 +6,7 @@ import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
+import kotlin.math.roundToInt
 
 data class LoginRequest(
     val email: String,
@@ -21,9 +22,6 @@ data class RegisterRequest(
    val document_of_identity: String,
    val cellphone: String
 )
-
-data class RefreshRequest(
-    val refresh_token: String)
 
 data class UserInfo(
     val firstname: String,
@@ -81,6 +79,10 @@ fun StationResponse.soilMoisture() =
 
 fun StationResponse.soilPh() =
     getMeasurement("soil_ph")
+
+// La estación reporta la batería en % (0–100); null si aún no envió datos
+fun StationResponse.batteryPercent(): Int? =
+    battery_level?.roundToInt()?.coerceIn(0, 100)
 
 data class SensorMeasurementHistoryItem(
     val timestamp: Long,

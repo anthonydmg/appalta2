@@ -2,9 +2,7 @@ package pe.inicteluni.appalta2.data.db
 
 import android.content.Context
 import android.content.ContentValues
-import android.provider.ContactsContract.CommonDataKinds.Email
 import androidx.core.database.getStringOrNull
-import com.google.android.play.core.assetpacks.cu
 import pe.inicteluni.appalta2.data.models.DiagnoseClass
 import pe.inicteluni.appalta2.data.models.Diagnostico
 import pe.inicteluni.appalta2.data.models.User
@@ -24,30 +22,6 @@ class DatabaseManager(context: Context){
             put("fecha_creacion", creation_date)
         }
         val result = db.insert("imagen", null, values)
-        db.close()
-        return result
-    }
-
-    fun deleteImages(ids: List<Long>): Int {
-        if(ids.isEmpty()) return 0
-        val db = dbHelper.writableDatabase
-        val placeholder = ids.joinToString(",") { "?" }
-        val result = db.delete(
-            "imagen",
-            "id_imagen IN ($placeholder)",
-            ids.map { it.toString() }.toTypedArray()
-        )
-        db.close()
-        return result
-    }
-
-    fun deleteDiagnosis(id_diagnose: Long): Int{
-        val db = dbHelper.writableDatabase
-        val result = db.delete(
-            "diagnostico",
-            "id_diagnostico = ?",
-                arrayOf(id_diagnose.toString())
-        )
         db.close()
         return result
     }
@@ -97,43 +71,6 @@ class DatabaseManager(context: Context){
         val result = db.insert("sintoma_detectado", null, values)
         db.close()
         return result
-    }
-
-    fun getDiagnoses(): List<Diagnostico> {
-        val list_diagnose = mutableListOf<Diagnostico>()
-        val db = dbHelper.readableDatabase
-        val query = """
-            SELECT d.id_diagnostico, 
-                   d.fecha_creacion, 
-                   d.probabilidad,
-                   c.nombre AS clase,
-                   c.descripcion as descripcion,
-                   i.ruta_archivo AS ruta_imagen,
-                   c.id_clase_modelo AS id_clase_modelo
-            FROM diagnostico d
-            INNER JOIN clase_diagnostico c ON d.id_clase = c.id_clase
-            INNER JOIN imagen i ON d.id_imagen = i.id_imagen
-            ORDER BY d.fecha_creacion DESC
-        """.trimIndent()
-
-        val cursor = db.rawQuery(query, null)
-
-        if (cursor.moveToFirst()){
-            do {
-                val diagnostico = Diagnostico(
-                    id = cursor.getInt(cursor.getColumnIndexOrThrow("id_diagnostico")),
-                    creation_date = cursor.getLong(cursor.getColumnIndexOrThrow("fecha_creacion")),
-                    title = cursor.getString(cursor.getColumnIndexOrThrow("clase")),
-                    image_path = cursor.getString(cursor.getColumnIndexOrThrow("ruta_imagen")),
-                    id_model_class = cursor.getInt(cursor.getColumnIndexOrThrow("id_clase_modelo")),
-                    description = cursor.getString(cursor.getColumnIndexOrThrow("descripcion"))
-                )
-                list_diagnose.add(diagnostico)
-            } while (cursor.moveToNext())
-        }
-        cursor.close()
-        db.close()
-        return list_diagnose
     }
 
     fun getDiagnosesByUser(user_id: Long): List<Diagnostico> {
@@ -235,7 +172,7 @@ class DatabaseManager(context: Context){
         val rows = db.update(
             "users",
             values,
-            "email = ?",
+            "email = ? COLLATE NOCASE",
             arrayOf(email)
         )
 
@@ -255,45 +192,27 @@ class DatabaseManager(context: Context){
         val rows = db.update(
             "users",
             values,
-            "email = ?",
+            "email = ? COLLATE NOCASE",
             arrayOf(email)
         )
 
         return rows > 0
     }
 
+    // La contraseña no se compara en SQL: el hash bcrypt lleva sal, se verifica con PasswordHasher
     fun getUser(email: String): User? {
         val db = dbHelper.readableDatabase
-        val cursor = db.rawQuery("SELECT * FROM users WHERE email=?", arrayOf(email))
-        return if (cursor.moveToFirst()) {
-            val user = User(
+        db.rawQuery("SELECT * FROM users WHERE email = ? COLLATE NOCASE", arrayOf(email.trim())).use { cursor ->
+            if (!cursor.moveToFirst()) return null
+            return User(
                 id = cursor.getLong(cursor.getColumnIndexOrThrow("id")),
                 email = cursor.getString(cursor.getColumnIndexOrThrow("email")),
-                password_hash = cursor.getString(cursor.getColumnIndexOrThrow("password_hash")),
-                firstname = cursor.getString(cursor.getColumnIndexOrThrow("firstname")),
-                father_lastname = cursor.getString(cursor.getColumnIndexOrThrow("father_lastname")),
-                mother_lastname = cursor.getString(cursor.getColumnIndexOrThrow("mother_lastname"))
+                password_hash = cursor.getString(cursor.getColumnIndexOrThrow("password_hash")) ?: "",
+                firstname = cursor.getString(cursor.getColumnIndexOrThrow("firstname")) ?: "",
+                father_lastname = cursor.getString(cursor.getColumnIndexOrThrow("father_lastname")) ?: "",
+                mother_lastname = cursor.getString(cursor.getColumnIndexOrThrow("mother_lastname")) ?: ""
             )
-            cursor.close()
-            user
-        } else null
-    }
-
-    fun getUserByEmailAndPassword(email: String, passwordHash: String): User? {
-        val db = dbHelper.readableDatabase
-        val cursor = db.rawQuery("SELECT * FROM users WHERE email=? AND password_hash=?", arrayOf(email, passwordHash))
-        return if (cursor.moveToFirst()) {
-            val user = User(
-                id = cursor.getLong(cursor.getColumnIndexOrThrow("id")),
-                email = cursor.getString(cursor.getColumnIndexOrThrow("email")),
-                password_hash = cursor.getString(cursor.getColumnIndexOrThrow("password_hash")),
-                firstname = cursor.getString(cursor.getColumnIndexOrThrow("firstname")),
-                father_lastname = cursor.getString(cursor.getColumnIndexOrThrow("father_lastname")),
-                mother_lastname = cursor.getString(cursor.getColumnIndexOrThrow("mother_lastname"))
-            )
-            cursor.close()
-            user
-        } else null
+        }
     }
 
     fun getSintomasPorDiagnostico(id_diagnostico: Long): List<SintomaUI> {

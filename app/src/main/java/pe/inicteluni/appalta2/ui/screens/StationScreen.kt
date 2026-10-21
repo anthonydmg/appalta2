@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.rounded.AccountBox
 import androidx.compose.material.icons.rounded.AccountCircle
@@ -44,52 +45,15 @@ val TextGray = Color(0xFF5F6368)
 val LightIconBackground = Color(0xFFF0F4F1)
 val BadgeBackground = Color(0xFFE8ECEF)
 
-// --- 2. Modelo de Datos ---
-//data class StationData(
-//    val name: String,
-//    val id: String,
-//    val latitude: String,
-//    val longitude: String,
-//    val isOnline: Boolean,
-//    val lastUpdate: String
-//)
-
-// --- 3. Pantalla Principal ---
+// --- 2. Pantalla Principal ---
 @Composable
 fun StationSelectionScreen(modifier: Modifier = Modifier,
                            viewModel: StationViewModel,
                            onStationClick: (StationResponse) -> Unit,
                            ) {
-    // Datos extraídos de tu imagen
     val stations by viewModel.stations.collectAsState()
     val loading by viewModel.loading.collectAsState()
     val error by viewModel.error.collectAsState()
-//    val stations = listOf(
-//        StationData(
-//            name = "Estación Norte – Lote 1",
-//            id = "ET-N01",
-//            latitude = "-34.6037",
-//            longitude = "-58.3816",
-//            isOnline = true,
-//            lastUpdate = "Últimos datos: hace 2 min"
-//        ),
-//        StationData(
-//            name = "Estación Sur – Lote 2",
-//            id = "ET-N02",
-//            latitude = "-34.6037",
-//            longitude = "-58.3816",
-//            isOnline = true,
-//            lastUpdate = "Últimos datos: hace 5 min"
-//        ),
-//        StationData(
-//            name = "Estación Experimental",
-//            id = "ET-N03",
-//            latitude = "-34.6150",
-//            longitude = "-58.4333",
-//            isOnline = false,
-//            lastUpdate = "Últimos datos: hace 3 horas"
-//        )
-//    )
 
     Column(
         modifier = modifier
@@ -99,14 +63,7 @@ fun StationSelectionScreen(modifier: Modifier = Modifier,
     ) {
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Título principal
-//        Text(
-//            text = "Seleccionar Estación",
-//            color = PrimaryGreen,
-//            fontSize = 22.sp,
-//            fontWeight = FontWeight.SemiBold
-//        )
-
+        // Título principal y botón de recarga
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -137,7 +94,7 @@ fun StationSelectionScreen(modifier: Modifier = Modifier,
                 } else {
 
                     Icon(
-                        imageVector = Icons.Default.Close,
+                        imageVector = Icons.Default.Refresh,
                         contentDescription = "Recargar estaciones",
                         tint = PrimaryGreen
                     )
@@ -203,17 +160,6 @@ fun StationSelectionScreen(modifier: Modifier = Modifier,
 
             }
         }
-        // Lista de tarjetas
-//        LazyColumn(
-//            verticalArrangement = Arrangement.spacedBy(16.dp),
-//            contentPadding = PaddingValues(bottom = 24.dp)
-//        ) {
-//            items(stations) { station ->
-//                StationCard(
-//                    station = station,
-//                    onClick = {onStationClick(station)})
-//            }
-//        }
     }
 }
 
@@ -487,17 +433,6 @@ fun LoadingStationsCard() {
                 fontSize = 18.sp,
                 lineHeight = 28.sp
             )
-
-            //Spacer(modifier = Modifier.height(36.dp))
-
-//            LinearProgressIndicator(
-//                modifier = Modifier
-//                    .fillMaxWidth()
-//                    .height(5.dp)
-//                    .clip(RoundedCornerShape(50)),
-//                color = ActiveGreen,
-//                trackColor = Color(0xFFE5E5E5)
-//            )
         }
     }
 }
