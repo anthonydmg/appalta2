@@ -7,33 +7,6 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// ---------------------------------------------------------------------
-// Variables de entorno (mismo esquema que el backend), en la raíz del proyecto:
-//   .env             build debug   (fuera de git)
-//   .env.production  build release (fuera de git)
-//   .env.example     plantilla única (en git)
-// Prioridad: variable del sistema (CI) > archivo > valor por defecto.
-// ---------------------------------------------------------------------
-fun loadEnvFile(name: String) = Properties().apply {
-    rootProject.file(name).takeIf { it.exists() }?.inputStream()?.use { load(it) }
-}
-
-val debugEnv = loadEnvFile(".env")
-val releaseEnv = loadEnvFile(".env.production")
-
-fun Properties.value(name: String): String? =
-    (System.getenv(name) ?: getProperty(name))?.trim()?.takeIf { it.isNotEmpty() && "REEMPLAZAR" !in it }
-
-// URL base del API con "/" final (Retrofit la exige); en release solo HTTPS
-fun apiBaseUrl(env: Properties, file: String, default: String, requireHttps: Boolean): String {
-    val url = env.value("API_BASE_URL") ?: default
-    require(url.endsWith("/")) { "API_BASE_URL debe terminar en \"/\" ($file): $url" }
-    require(!requireHttps || url.startsWith("https://")) { "API_BASE_URL debe usar https:// ($file): $url" }
-    return "\"$url\""
-}
-
-// Firma del release (Play Store). Sin estas variables el APK/AAB release sale sin firmar.
-val releaseKeystore = releaseEnv.value("RELEASE_KEYSTORE_FILE")?.let { rootProject.file(it) }
 
 android {
     namespace = "pe.inicteluni.appalta2"
@@ -49,29 +22,49 @@ android {
 
     }
 
-    signingConfigs {
-        if (releaseKeystore != null) {
-            require(releaseKeystore.exists()) { "RELEASE_KEYSTORE_FILE no existe (.env.production): $releaseKeystore" }
-            create("release") {
-                storeFile = releaseKeystore
-                storePassword = releaseEnv.value("RELEASE_KEYSTORE_PASSWORD")
-                keyAlias = releaseEnv.value("RELEASE_KEY_ALIAS")
-                keyPassword = releaseEnv.value("RELEASE_KEY_PASSWORD")
-            }
+    // Tres ambientes para la API.
+    flavorDimensions += "environment"
+
+    productFlavors {
+        create("local") {
+            dimension = "environment"
+
+            buildConfigField(
+                "String",
+                "API_BASE_URL",
+                "\"https://proyectos-didt.inictel-uni.edu.pe/api/dev-palta/\""
+            )
+
+            applicationIdSuffix = ".local"
+        }
+
+        create("development") {
+            dimension = "environment"
+
+            buildConfigField(
+                "String",
+                "API_BASE_URL",
+                "\"https://proyectos-didt.inictel-uni.edu.pe/api/dev-palta/\""
+            )
+
+            applicationIdSuffix = ".dev"
+        }
+
+        create("production") {
+            dimension = "environment"
+
+            buildConfigField(
+                "String",
+                "API_BASE_URL",
+                "\"https://proyectos-didt.inictel-uni.edu.pe/api/palta/\""
+            )
         }
     }
 
     buildTypes {
         debug {
-            // Backend local. Emulador: 10.0.2.2 es el "localhost" de la PC; teléfono físico: IP de la PC
-            buildConfigField("String", "API_BASE_URL",
-                apiBaseUrl(debugEnv, ".env", "http://10.0.2.2:8000/api/", requireHttps = false))
         }
         release {
-            buildConfigField("String", "API_BASE_URL",
-                apiBaseUrl(releaseEnv, ".env.production", "https://proyectos-didt.inictel-uni.edu.pe/api/palta/", requireHttps = true))
-            signingConfigs.findByName("release")?.let { signingConfig = it }
-            // R8 desactivado hasta probar en dispositivo las reglas de Gson/Retrofit/LiteRT (proguard-rules.pro)
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
