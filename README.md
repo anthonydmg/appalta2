@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🥑 App Mobile Android (Kotlin)
+# 🥑 App_Mobile Android (Kotlin)
 
 **Diagnóstico inteligente de hojas de palta Hass y monitoreo de estaciones agrometeorológicas**
 
