@@ -2,6 +2,7 @@ package pe.inicteluni.appalta2.data.db
 
 import android.content.Context
 import android.content.ContentValues
+import android.util.Log
 import androidx.core.database.getStringOrNull
 import pe.inicteluni.appalta2.data.models.DiagnoseClass
 import pe.inicteluni.appalta2.data.models.Diagnostico
@@ -39,20 +40,37 @@ class DatabaseManager(context: Context){
         return result
     }
 
-    fun insertDiagnosis(creation_date: Long,
-                        id_image: Long,
-                        id_user: Long
-    ): Long{
-        val db = dbHelper.writableDatabase
-        val values = ContentValues().apply {
-            put("fecha_creacion", creation_date)
-            put("id_imagen", id_image)
-            put("id_user", id_user)
-        }
+    fun insertDiagnosis(
+        creation_date: Long,
+        id_image: Long,
+        id_user: Long
+    ): Long {
 
-        val result = db.insert("diagnostico", null, values)
-        db.close()
-        return result
+        val db = dbHelper.writableDatabase
+
+        return try {
+            val values = ContentValues().apply {
+                put("fecha_creacion", creation_date)
+                put("id_imagen", id_image)
+                put("id_user", id_user)
+            }
+
+            val result = db.insertOrThrow(
+                "diagnostico",
+                null,
+                values
+            )
+
+            Log.d("DB_DIAGNOSIS", "Diagnóstico insertado. ID: $result")
+            result
+
+        } catch (e: Exception) {
+            Log.e("DB_DIAGNOSIS", "Error insertando diagnóstico", e)
+            -1L
+
+        } finally {
+            db.close()
+        }
     }
 
     // 2. Guarda cada plaga encontrada asociada a ese evento

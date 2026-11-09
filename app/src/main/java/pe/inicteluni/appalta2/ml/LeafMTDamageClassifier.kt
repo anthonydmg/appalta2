@@ -13,7 +13,8 @@ import kotlin.math.exp
 
 data class DiagnosisMTResult(
     val mascaraBitmap: Bitmap?,
-    val states: List<Pair<Int, Float>>
+    val states: List<Pair<Int, Float>>,
+    val face: Pair<Int, Float>?
 )
 
 class LeafMTDamageClassifier(
@@ -33,7 +34,8 @@ class LeafMTDamageClassifier(
 
     // Constantes de la red
     private val IMG_SIZE = 512
-    private val NUM_CLASSES = 4 // Ajustar a tu cantidad de patologías (Ej: Mosca Blanca, Queresas...)
+    private val NUM_DAMAGE_CLASSES = 5
+    private val NUM_FACE_CLASSES = 2 // Ajustar a tu cantidad de patologías (Ej: Mosca Blanca, Queresas...)
     private val mean = floatArrayOf(0.485f, 0.456f, 0.406f)
     private val std = floatArrayOf(0.229f, 0.224f, 0.225f)
 
@@ -68,42 +70,71 @@ class LeafMTDamageClassifier(
             // -----------------------------------------------------
             val startPost = System.currentTimeMillis()
 
-            // A. Extraer y mapear salidas (Dinámico por el tamaño)
-            val out0 = outputBuffers[0].readFloat()
-            val out1 = outputBuffers[1].readFloat()
-
-            val maskFlat: FloatArray
-            val labelsFlat: FloatArray
-
-            // Identificamos cuál es la máscara (262,144 elementos) y cuál las clases (ej. 4 elementos)
-            if (out0.size > out1.size) {
-                maskFlat = out0
-                labelsFlat = out1
-            } else {
-                maskFlat = out1
-                labelsFlat = out0
+            // Leer las tres salidas
+            require(outputBuffers.size == 3) {
+                "Se esperaban 3 salidas, pero se encontraron ${outputBuffers.size}"
             }
 
-            // B. Procesar Clasificación
-            val plagasDetectadas = mutableListOf<Pair<Int, Float>>()
-            for (i in 0 until NUM_CLASSES) {
+            val outputs = outputBuffers.map { it.readFloat() }
+
+            // Identificar las salidas por su tamaño
+            val maskFlat = outputs.firstOrNull {
+                it.size == IMG_SIZE * IMG_SIZE
+            } ?: throw IllegalStateException("No se encontró la salida de segmentación")
+
+            val labelsFlat = outputs.firstOrNull {
+                it.size == NUM_DAMAGE_CLASSES
+            } ?: throw IllegalStateException("No se encontró la salida de daños")
+
+            val faceFlat = outputs.firstOrNull {
+                it.size == NUM_FACE_CLASSES
+            } ?: throw IllegalStateException("No se encontró la salida de cara")
+
+            // A. CLASIFICACIÓN MULTIETIQUETA DE DAÑOS
+            val damageDetecs = mutableListOf<Pair<Int, Float>>()
+
+            for (i in 0 until NUM_DAMAGE_CLASSES) {
                 val prob = sigmoid(labelsFlat[i])
+
                 if (prob > 0.5f) {
-                    plagasDetectadas.add(Pair(i, prob))
+                    damageDetecs.add(Pair(i, prob))
                 }
             }
 
-            // C. Procesar Máscara (Overlay Verde)
+            // B. CLASIFICACIÓN DE CARA (HAZ / ENVÉS)
+            val faceProbabilities = softmax(faceFlat)
+
+            val faceIndex = faceProbabilities.indices.maxByOrNull {
+                faceProbabilities[it]
+            } ?: 0
+
+            val faceResult = Pair(
+                faceIndex,
+                faceProbabilities[faceIndex]
+            )
+
+
+            // C. SEGMENTACIÓN
             val maskBitmap = createMaskOverlay(maskFlat)
 
             val timePost = System.currentTimeMillis() - startPost
 
-            Log.d("ML_TIEMPOS", "Pre: ${timePre}ms | Inf: ${timeInf}ms | Post: ${timePost}ms | Total: ${timePre + timeInf + timePost}ms")
+            Log.d(
+                "ML_TIEMPOS",
+                "Pre: ${timePre}ms | Inf: ${timeInf}ms | Post: ${timePost}ms | " +
+                        "Total: ${timePre + timeInf + timePost}ms"
+            )
 
-            // Si no detectó tejido válido (fondo puro), devolvemos null
             if (maskBitmap == null) return null
 
-            return DiagnosisMTResult(maskBitmap, plagasDetectadas)
+            Log.d("ML_RESULT", "Daños: $damageDetecs")
+            Log.d("ML_RESULT", "Cara: $faceResult")
+
+            return DiagnosisMTResult(
+                mascaraBitmap = maskBitmap,
+                states = damageDetecs,
+                face = faceResult
+            )
 
         } catch (e: Exception) {
             Log.e("ML_ERROR", "Error en análisis multitarea: ${e.message}")
@@ -196,6 +227,20 @@ class LeafMTDamageClassifier(
 
     private fun sigmoid(x: Float): Float {
         return (1.0 / (1.0 + exp(-x.toDouble()))).toFloat()
+    }
+
+    private fun softmax(logits: FloatArray): FloatArray {
+        val maxLogit = logits.maxOrNull() ?: 0f
+
+        val expValues = logits.map {
+            exp((it - maxLogit).toDouble()).toFloat()
+        }
+
+        val sumExp = expValues.sum()
+
+        return FloatArray(logits.size) { i ->
+            expValues[i] / sumExp
+        }
     }
 
     fun close() {

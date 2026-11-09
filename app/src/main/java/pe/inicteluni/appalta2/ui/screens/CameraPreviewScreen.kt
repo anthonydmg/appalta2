@@ -72,6 +72,7 @@ import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.content.ContentResolver
 import android.content.Context
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import pe.inicteluni.appalta2.ml.LeafMTDamageClassifier
@@ -223,7 +224,20 @@ fun CameraPreviewScreen(
                 )
 
                 resultado.states.forEach { (predId, predScore) ->
-                    diagnoses_class.getOrNull(predId)?.let { found ->
+
+                    var id_clase = predId
+                    // 0 = Haz, 1 = Envés
+                    val faceId = resultado.face?.first
+
+                    if (faceId == 1) {
+                        id_clase = when (id_clase) {
+                            0 -> 5 // Sana en Enves
+                            3 -> 6 // Queresas en Enves
+                            else -> id_clase
+                        }
+                    }
+                    diagnoses_class.getOrNull(id_clase)?.let { found ->
+
                         dbManager.insertSintomaDetectado(
                             id_diagnostico = id_diagnostico,
                             id_clase = found.id,
@@ -289,16 +303,29 @@ fun CameraPreviewScreen(
     }
 
     val galleryLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
+        ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
         if (uri != null) {
             try {
-                processAndAnalyzeImage(decodeBitmap(context.contentResolver, uri), uri)
+                val bitmap = decodeBitmap(context.contentResolver, uri)
+                processAndAnalyzeImage(bitmap, uri)
             } catch (e: Exception) {
-                Toast.makeText(context, "Error al cargar imagen: ${e.message}", Toast.LENGTH_SHORT).show()
+                Log.e("GALLERY", "Error al cargar imagen", e)
             }
         }
     }
+
+//    val galleryLauncher = rememberLauncherForActivityResult(
+//        ActivityResultContracts.GetContent()
+//    ) { uri: Uri? ->
+//        if (uri != null) {
+//            try {
+//                processAndAnalyzeImage(decodeBitmap(context.contentResolver, uri), uri)
+//            } catch (e: Exception) {
+//                Toast.makeText(context, "Error al cargar imagen: ${e.message}", Toast.LENGTH_SHORT).show()
+//            }
+//        }
+//    }
     Box(modifier = Modifier.fillMaxWidth()){
         Column(
             modifier = Modifier.fillMaxSize()
@@ -387,7 +414,11 @@ fun CameraPreviewScreen(
             ){
                 // Botón para abrir galería
                 IconButton(
-                    onClick = {galleryLauncher.launch("image/*")},
+                    onClick = {galleryLauncher.launch(
+                        PickVisualMediaRequest(
+                            ActivityResultContracts.PickVisualMedia.ImageOnly
+                        )
+                    )},
                     modifier =
                         Modifier
                             .padding(16.dp)

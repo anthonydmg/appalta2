@@ -2,6 +2,7 @@ package pe.inicteluni.appalta2.data
 
 import android.content.Context
 import android.net.NetworkCapabilities
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -95,6 +96,10 @@ class AuthRepository(
                 Result.success(LoginResponseLocal.Remote(normalizedEmail, body.user_info.firstname))
             } else {
                 val errorBody = resp.errorBody()?.string()
+                Log.e("LOGIN_DEBUG", "HTTP Code: ${resp.code()}")
+                Log.e("LOGIN_DEBUG", "Error body: $errorBody")
+                Log.e("LOGIN_DEBUG", "Message: ${resp.message()}")
+                Log.e("LOGIN_DEBUG", "URL: ${resp.raw().request.url}")
                 Result.failure(Exception(when (resp.code()) {
                     401 -> "INVALID_CREDENTIALS"
                     403 -> if (errorBody?.contains("Correo no verificado") == true) "UNVERIFIED"
