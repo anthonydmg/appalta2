@@ -38,10 +38,33 @@ class AppDatabase(context: Context):
         // Tabla Imagen
         db.execSQL(
             """
-                    CREATE TABLE imagen (
+                     CREATE TABLE IF NOT EXISTS imagen (
                         id_imagen INTEGER PRIMARY KEY AUTOINCREMENT,
-                        ruta_archivo TEXT NOT NULL,
-                        fecha_creacion INTEGER NOT NULL
+                
+                        -- Identificador global de la imagen
+                        client_uuid TEXT,
+                
+                        -- Rutas de las imágenes almacenadas localmente
+                        file_path TEXT NOT NULL,
+                        optimized_file_path TEXT,
+                
+                        -- Fecha de captura
+                        captured_at INTEGER NOT NULL,
+                
+                        -- Ubicación opcional
+                        latitude REAL,
+                        longitude REAL,
+                
+                        -- Estado de sincronización de imagen optimizada
+                        optimized_sync_status TEXT NOT NULL DEFAULT 'PENDING'
+                            CHECK (optimized_sync_status IN ('PENDING', 'UPLOADED', 'ERROR')),
+                
+                        -- Estado de respaldo de imagen original
+                        original_sync_status TEXT NOT NULL DEFAULT 'PENDING'
+                            CHECK (original_sync_status IN ('PENDING', 'UPLOADED', 'ERROR')),
+                
+                        -- Identificador de imagen en PostgreSQL
+                        server_image_id INTEGER
                     )
                 """.trimIndent()
         )
@@ -63,14 +86,36 @@ class AppDatabase(context: Context):
         // Tabla Diagnostico
         db.execSQL(
             """
-                    CREATE TABLE IF NOT EXISTS diagnostico (
+                     CREATE TABLE IF NOT EXISTS diagnostico (
                         id_diagnostico INTEGER PRIMARY KEY AUTOINCREMENT,
-                        fecha_creacion INTEGER NOT NULL,
-                        descripcion TEXT,
+                
+                        -- Identificador global generado en Android
+                        client_uuid TEXT,
+                
+                        -- Identificador del diagnóstico en PostgreSQL
+                        server_id INTEGER,
+                
+                        -- Información del diagnóstico
+                        created_date INTEGER NOT NULL,
+                
+                        -- Relaciones
                         id_imagen INTEGER NOT NULL,
                         id_user INTEGER NOT NULL,
-                        FOREIGN KEY (id_user) REFERENCES users(id),
-                        FOREIGN KEY(id_imagen) REFERENCES imagen(id_imagen) ON DELETE CASCADE
+                
+                        -- Estado de sincronización
+                        sync_status TEXT DEFAULT 'LOCAL'
+                            CHECK (sync_status IN ('LOCAL', 'SYNCED', 'ERROR')),
+                
+                        -- Procedencia del diagnóstico
+                        source TEXT DEFAULT 'LOCAL'
+                            CHECK (source IN ('LOCAL', 'SERVER')),
+                
+                        FOREIGN KEY (id_user)
+                            REFERENCES users(id),
+                
+                        FOREIGN KEY (id_imagen)
+                            REFERENCES imagen(id_imagen)
+                            ON DELETE CASCADE
                     )
                 """.trimIndent()
         )
@@ -116,7 +161,7 @@ class AppDatabase(context: Context):
 
     companion object {
         const val DATABASE_NAME = "app_database.db"
-        const val DATABASE_VERSION = 31
+        const val DATABASE_VERSION = 32
 
     }
 }

@@ -32,7 +32,7 @@ android {
             buildConfigField(
                 "String",
                 "API_BASE_URL",
-                "\"https://proyectos-didt.inictel-uni.edu.pe/api/dev-palta/\""
+                "\"http://10.254.148.122:8000/api/\""
             )
 
             applicationIdSuffix = ".local"

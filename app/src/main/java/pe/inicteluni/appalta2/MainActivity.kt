@@ -19,6 +19,7 @@ import androidx.navigation.compose.rememberNavController
 import pe.inicteluni.appalta2.data.AuthRepository
 import pe.inicteluni.appalta2.data.ChatRepository
 import pe.inicteluni.appalta2.data.StationRepository
+import pe.inicteluni.appalta2.data.DiagnosisSyncRepository
 import pe.inicteluni.appalta2.data.UserRepository
 import pe.inicteluni.appalta2.data.db.DatabaseManager
 import pe.inicteluni.appalta2.data.db.SharedPrefManager
@@ -33,6 +34,7 @@ import pe.inicteluni.appalta2.ui.viewmodels.AuthViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.ChatViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.SplashViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.StationViewModel
+import pe.inicteluni.appalta2.ui.viewmodels.DiagnosisSyncViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.UserViewModel
 
 class MainActivity : ComponentActivity() {
@@ -54,6 +56,7 @@ class MainActivity : ComponentActivity() {
         val userViewModel = viewModel { UserViewModel(UserRepository(dbManager, prefs)) }
         val stationViewModel = viewModel { StationViewModel(StationRepository(api)) }
         val chatViewModel = viewModel { ChatViewModel(ChatRepository(RetrofitClient.agriSenseApi, api, prefs)) }
+        val diagnosisSyncViewModel = viewModel { DiagnosisSyncViewModel(DiagnosisSyncRepository(dbManager, prefs, api)) }
 
         enableEdgeToEdge()
         setContent {
@@ -63,7 +66,8 @@ class MainActivity : ComponentActivity() {
                         splashViewModel = splashViewModel,
                         userViewModel = userViewModel,
                         stationViewModel = stationViewModel,
-                        chatViewModel = chatViewModel)
+                        chatViewModel = chatViewModel,
+                        diagnosisSyncViewModel = diagnosisSyncViewModel)
                 }
             }
         }
@@ -75,7 +79,8 @@ fun AppNavigation(authViewModel: AuthViewModel,
                   splashViewModel: SplashViewModel,
                   userViewModel: UserViewModel,
                   stationViewModel: StationViewModel,
-                  chatViewModel: ChatViewModel){
+                  chatViewModel: ChatViewModel,
+                  diagnosisSyncViewModel: DiagnosisSyncViewModel){
     val navController = rememberNavController()
     NavHost(
         navController = navController,
@@ -125,6 +130,7 @@ fun AppNavigation(authViewModel: AuthViewModel,
                 userViewModel,
                 stationViewModel,
                 chatViewModel,
+                diagnosisSyncViewModel,
                 onLogout = {
                     authViewModel.logout()
                     navController.navigate("login")

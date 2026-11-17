@@ -27,6 +27,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import pe.inicteluni.appalta2.R
 import pe.inicteluni.appalta2.ui.viewmodels.ChatViewModel
+import pe.inicteluni.appalta2.ui.viewmodels.DiagnosisSyncViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.StationViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.UserViewModel
 
@@ -36,6 +37,7 @@ fun MainScreen(
     userViewModel: UserViewModel,
     stationViewModel: StationViewModel,
     chatViewModel: ChatViewModel,
+    diagnosisSyncViewModel: DiagnosisSyncViewModel,
     onLogout: () -> Unit){
     val innerNavController = rememberNavController()
     val backStackEntry by innerNavController.currentBackStackEntryAsState()
@@ -150,7 +152,11 @@ fun MainScreen(
                         onBackClick = { innerNavController.popBackStack() }
                     )
                 }
-                composable("history") {  HistoryScreen(innerNavController, userViewModel) }
+                composable("history") {  HistoryScreen(
+                    innerNavController,
+                    userViewModel,
+                    syncViewModel = diagnosisSyncViewModel
+                ) }
                 composable("guide") { GuideScreen( onTakePhotoClick = { innerNavController.popBackStack() }) }
                 // Pantallas que no tendran bottonBar
                 composable("cameraPreview") { CameraPreviewScreen(innerNavController, userViewModel) }

@@ -1,9 +1,16 @@
 package pe.inicteluni.appalta2.network
 
+import okhttp3.MultipartBody
+import pe.inicteluni.appalta2.data.models.DiagnosisSyncRequest
+import pe.inicteluni.appalta2.data.models.DiagnosisSyncResponse
+import pe.inicteluni.appalta2.data.models.OptimizedImageBatchResponse
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Header
+import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
 import kotlin.math.roundToInt
@@ -127,4 +134,17 @@ interface ApiService {
         @Query("end_time") endTime: Long? = null,
         @Query("limit") limit: Int? = null
     ): Response<SensorMeasurementHistoryResponse>
+
+    @POST("api/v1/diagnoses/sync/metadata")
+    suspend fun syncDiagnosisMetadata(
+        @Header("Authorization") token: String,
+        @Body request: DiagnosisSyncRequest
+    ): Response<DiagnosisSyncResponse>
+
+    @Multipart
+    @POST("api/v1/images/optimized/batch")
+    suspend fun uploadOptimizedImages(
+        @Header("Authorization") token: String,
+        @Part files: List<MultipartBody.Part>
+    ): Response<OptimizedImageBatchResponse>
 }

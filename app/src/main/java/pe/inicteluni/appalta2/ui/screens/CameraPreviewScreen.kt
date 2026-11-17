@@ -80,6 +80,7 @@ import pe.inicteluni.appalta2.ui.components.ScanningOverlay
 import pe.inicteluni.appalta2.ui.viewmodels.UserViewModel
 import java.io.File
 import java.io.FileOutputStream
+import java.util.UUID
 
 @Composable
 fun CameraPreviewScreen(
@@ -175,6 +176,86 @@ fun CameraPreviewScreen(
         segmentationMask = null
     }
 
+    fun saveOptimizedImage(
+        context: Context,
+        bitmap: Bitmap,
+        maxDimension: Int = 2560,
+        quality: Int = 88
+    ): String? {
+
+        return try {
+
+            // 1. Crear directorio de imágenes optimizadas
+            val directory = File(
+                context.filesDir,
+                "diagnosticos/optimized"
+            )
+
+            if (!directory.exists()) {
+                directory.mkdirs()
+            }
+
+            // 2. Calcular dimensiones conservando proporción
+            val originalWidth = bitmap.width
+            val originalHeight = bitmap.height
+
+            val scale = minOf(
+                1f,
+                maxDimension.toFloat() /
+                        maxOf(originalWidth, originalHeight)
+            )
+
+            val newWidth = (originalWidth * scale).toInt()
+            val newHeight = (originalHeight * scale).toInt()
+
+            // 3. Redimensionar únicamente si es necesario
+            val optimizedBitmap = if (scale < 1f) {
+                Bitmap.createScaledBitmap(
+                    bitmap,
+                    newWidth,
+                    newHeight,
+                    true
+                )
+            } else {
+                bitmap
+            }
+
+            // 4. Crear nombre único
+            val fileName = "${UUID.randomUUID()}.jpg"
+
+            val outputFile = File(directory, fileName)
+
+            // 5. Comprimir y guardar como JPEG
+            FileOutputStream(outputFile).use { outputStream ->
+
+                val success = optimizedBitmap.compress(
+                    Bitmap.CompressFormat.JPEG,
+                    quality,
+                    outputStream
+                )
+
+                if (!success) {
+                    throw Exception("No se pudo comprimir la imagen")
+                }
+
+                outputStream.flush()
+            }
+
+            // 6. Liberar bitmap auxiliar si se creó uno nuevo
+            if (optimizedBitmap !== bitmap) {
+                optimizedBitmap.recycle()
+            }
+
+            // 7. Devolver ruta del archivo
+            outputFile.absolutePath
+
+        } catch (e: Exception) {
+
+            e.printStackTrace()
+            null
+        }
+    }
+
     fun processAndAnalyzeImage(bitmap: Bitmap, uri: Uri) {
         // 1. Configurar UI inicial
         capturedBitmap = bitmap
@@ -209,19 +290,42 @@ fun CameraPreviewScreen(
                 // 5. GUARDAR EN BD (la imagen se copia al almacenamiento interno de la app)
                 val current_date = System.currentTimeMillis()
 
-                val permanentUriString = copyImageToInternalStorage(context, uri) ?: uri.toString()
+                //val permanentUriString = copyImageToInternalStorage(context, uri) ?: uri.toString()
 
-                val id_image_db = dbManager.insertImage(
-                    file_path = permanentUriString,
-                    creation_date = current_date
+                // 1. Guardar imagen original
+                val originalPath = copyImageToInternalStorage(context, uri)
+                    ?: throw Exception("No se pudo guardar la imagen original")
+
+                // 2. Generar y guardar copia optimizada
+                val optimizedPath = saveOptimizedImage(
+                    context = context,
+                    bitmap = bitmap
+                ) ?: throw Exception("No se pudo generar la imagen optimizada")
+
+
+
+                // 3. Insertar imagen en SQLite
+                val idImage = dbManager.insertImage(
+                    filePath = originalPath,
+                    optimizedFilePath = optimizedPath,
+                    capturedAt = current_date
                 )
 
-                // Un diagnóstico con todos los daños detectados (multi-etiqueta)
-                val id_diagnostico = dbManager.insertDiagnosis(
-                    creation_date = current_date,
-                    id_image = id_image_db,
-                    id_user = user_id
+                if (idImage == -1L) {
+                    throw Exception("Error guardando imagen en SQLite")
+                }
+
+                // 4. Insertar diagnóstico
+                val idDiagnosis = dbManager.insertDiagnosis(
+                    creationDate = current_date,
+                    idImage = idImage,
+                    idUser = user_id
                 )
+
+                if (idDiagnosis == -1L) {
+                    throw Exception("Error guardando diagnóstico en SQLite")
+                }
+
 
                 resultado.states.forEach { (predId, predScore) ->
 
@@ -236,10 +340,11 @@ fun CameraPreviewScreen(
                             else -> id_clase
                         }
                     }
+
                     diagnoses_class.getOrNull(id_clase)?.let { found ->
 
                         dbManager.insertSintomaDetectado(
-                            id_diagnostico = id_diagnostico,
+                            id_diagnostico = idDiagnosis,
                             id_clase = found.id,
                             probabilidad = predScore
                         )
@@ -248,7 +353,7 @@ fun CameraPreviewScreen(
 
                 // 6. NAVEGAR
                 resetCaptureState()
-                navController.navigate("photoPreview/${Uri.encode(uri.toString())}/$id_diagnostico")
+                navController.navigate("photoPreview/${Uri.encode(uri.toString())}/$idDiagnosis")
 
             } catch (e: Exception) {
                 resetCaptureState()
