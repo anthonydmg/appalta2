@@ -171,7 +171,7 @@ fun MainScreen(
                     val id_diagnostico = backStackEntry.arguments?.getLong("id_diagnostico")?: 0
 
                     PhotoPreviewScreen(uri = decodedUri,
-                        id_diagnostico = id_diagnostico,
+                        id_diagnosis = id_diagnostico,
                         navController = innerNavController)
                 }
             }

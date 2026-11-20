@@ -6,14 +6,14 @@ import android.util.Log
 import androidx.core.database.getDoubleOrNull
 import androidx.core.database.getLongOrNull
 import androidx.core.database.getStringOrNull
-import pe.inicteluni.appalta2.data.models.DetectedConditionSyncItem
+import pe.inicteluni.appalta2.data.models.DetectedLeafConditionSyncItem
 import pe.inicteluni.appalta2.data.models.DiagnoseClass
 import pe.inicteluni.appalta2.data.models.Diagnostico
 import pe.inicteluni.appalta2.data.models.LocalDiagnosisSync
 import pe.inicteluni.appalta2.data.models.User
 import java.util.UUID
 
-data class SintomaUI(
+data class LeafConditionUI(
     val clase: DiagnoseClass,
     val probabilidad: Float // Ejemplo: 0.94f
 )
@@ -50,7 +50,7 @@ class DatabaseManager(context: Context){
                 putNull("server_image_id")
             }
 
-            val result = db.insertOrThrow("imagen", null, values)
+            val result = db.insertOrThrow("images", null, values)
 
             Log.d("DB_IMAGE", "Imagen insertada. ID: $result")
 
@@ -81,8 +81,8 @@ class DatabaseManager(context: Context){
             db.rawQuery(
                 """
             SELECT id_imagen
-            FROM diagnostico
-            WHERE id_diagnostico IN ($placeholders)
+            FROM diagnoses
+            WHERE id IN ($placeholders)
             """.trimIndent(),
                 args
             ).use { cursor ->
@@ -96,8 +96,8 @@ class DatabaseManager(context: Context){
             // Los síntomas se eliminan automáticamente
             // si tienen ON DELETE CASCADE.
             val deleted = db.delete(
-                "diagnostico",
-                "id_diagnostico IN ($placeholders)",
+                "diagnoses",
+                "id IN ($placeholders)",
                 args
             )
 
@@ -107,8 +107,8 @@ class DatabaseManager(context: Context){
                     imageIds.joinToString(",") { "?" }
 
                 db.delete(
-                    "imagen",
-                    "id_imagen IN ($imagePlaceholders)",
+                    "images",
+                    "id IN ($imagePlaceholders)",
                     imageIds.map { it.toString() }.toTypedArray()
                 )
             }
@@ -116,7 +116,7 @@ class DatabaseManager(context: Context){
             db.setTransactionSuccessful()
 
             Log.d(
-                "DB_DIAGNOSIS",
+                "DB_DIAGNOSES",
                 "Diagnósticos eliminados: $deleted"
             )
 
@@ -148,6 +148,7 @@ class DatabaseManager(context: Context){
         creationDate: Long,
         idImage: Long,
         idUser: Long,
+        side_leaf: String,
         clientUuid: String = UUID.randomUUID().toString()
     ): Long {
 
@@ -160,15 +161,18 @@ class DatabaseManager(context: Context){
 
                 put("created_date", creationDate)
 
-                put("id_imagen", idImage)
+                put("side_leaf", side_leaf)
+                put("id_image", idImage)
                 put("id_user", idUser)
 
                 put("sync_status", "LOCAL")
+
+
                 put("source", "LOCAL")
             }
 
             val result = db.insertOrThrow(
-                "diagnostico",
+                "diagnoses",
                 null,
                 values
             )
@@ -187,19 +191,19 @@ class DatabaseManager(context: Context){
     }
 
     // 2. Guarda cada plaga encontrada asociada a ese evento
-    fun insertSintomaDetectado(
-        id_diagnostico: Long,
-        id_clase: Long,
-        probabilidad: Float
+    fun insertDetectedLeafCondition(
+        id_diagnosis: Long,
+        id_condition: Long,
+        probability: Float
     ): Long {
         val db = dbHelper.writableDatabase
         val values = ContentValues().apply {
-            put("id_diagnostico", id_diagnostico)
-            put("id_clase", id_clase)
-            put("probabilidad", probabilidad)
+            put("id_diagnosis", id_diagnosis)
+            put("id_condition", id_condition)
+            put("probability", probability)
         }
 
-        val result = db.insert("sintoma_detectado", null, values)
+        val result = db.insert("detected_leaf_conditions", null, values)
         db.close()
         return result
     }
@@ -210,22 +214,22 @@ class DatabaseManager(context: Context){
 
         val query = """
         SELECT 
-            d.id_diagnostico,
+            d.id as id_diagnoses,
             d.created_date,
-            s.probabilidad,
-            c.nombre AS clase,
-            c.descripcion AS descripcion,
-            i.file_path AS ruta_imagen,
-            c.id_clase_modelo AS id_clase_modelo
-        FROM diagnostico d
-        INNER JOIN sintoma_detectado s 
-            ON d.id_diagnostico = s.id_diagnostico
-        INNER JOIN clase_diagnostico c 
-            ON s.id_clase = c.id_clase
-        INNER JOIN imagen i 
-            ON d.id_imagen = i.id_imagen
+            det.probability,
+            c.name AS class,
+            c.description AS description,
+            i.file_path AS file_path,
+            c.id_class_model AS id_class_model
+        FROM diagnoses d
+        INNER JOIN detected_leaf_conditions det 
+            ON d.id = det.id_diagnosis
+        INNER JOIN leaf_conditions c 
+            ON det.id_condition = c.id
+        INNER JOIN images i 
+            ON d.id_image = i.id
         WHERE d.id_user = ?
-        ORDER BY d.created_date DESC, s.probabilidad DESC
+        ORDER BY d.created_date DESC, det.probability  DESC
     """.trimIndent()
 
         val cursor = db.rawQuery(query, arrayOf(user_id.toString()))
@@ -234,22 +238,22 @@ class DatabaseManager(context: Context){
             do {
                 val diagnostico = Diagnostico(
                     id = cursor.getInt(
-                        cursor.getColumnIndexOrThrow("id_diagnostico")
+                        cursor.getColumnIndexOrThrow("id_diagnoses")
                     ),
                     creation_date = cursor.getLong(
                         cursor.getColumnIndexOrThrow("created_date")
                     ),
                     title = cursor.getString(
-                        cursor.getColumnIndexOrThrow("clase")
+                        cursor.getColumnIndexOrThrow("class")
                     ),
                     image_path = cursor.getString(
-                        cursor.getColumnIndexOrThrow("ruta_imagen")
+                        cursor.getColumnIndexOrThrow("file_path")
                     ),
                     id_model_class = cursor.getInt(
-                        cursor.getColumnIndexOrThrow("id_clase_modelo")
+                        cursor.getColumnIndexOrThrow("id_class_model")
                     ),
                     description = cursor.getString(
-                        cursor.getColumnIndexOrThrow("descripcion")
+                        cursor.getColumnIndexOrThrow("description")
                     )
                 )
 
@@ -265,29 +269,82 @@ class DatabaseManager(context: Context){
     }
 
     fun getAllDiagnoseClass(): List<DiagnoseClass> {
+
         val db = dbHelper.readableDatabase
         val list = mutableListOf<DiagnoseClass>()
-        val cursor = db.rawQuery("SELECT * FROM clase_diagnostico", null)
-        if (cursor.moveToFirst()){
-            do {
-                val diagnoseClass = DiagnoseClass(
-                    id = cursor.getLong(cursor.getColumnIndexOrThrow("id_clase")),
-                    idModelClass = cursor.getInt(cursor.getColumnIndexOrThrow("id_clase_modelo")),
-                    name = cursor.getString(cursor.getColumnIndexOrThrow("nombre")),
-                    description = cursor.getString(cursor.getColumnIndexOrThrow("descripcion")),
-                    pest_taxonomy = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("pest_taxonomy")),
-                    titulo_recomendacion_1 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("titulo_recomendacion_1")),
-                    recomendacion_1 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("recomendacion_1")),
-                    titulo_recomendacion_2 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("titulo_recomendacion_2")),
-                    recomendacion_2 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("recomendacion_2")),
-                    titulo_recomendacion_3 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("titulo_recomendacion_3")),
-                    recomendacion_3 = cursor.getStringOrNull(cursor.getColumnIndexOrThrow("recomendacion_3"))
-                )
-                list.add(diagnoseClass)
-            } while (cursor.moveToNext())
+
+        val cursor = db.rawQuery(
+            "SELECT * FROM leaf_conditions ORDER BY id",
+            null
+        )
+
+        cursor.use {
+
+            if (it.moveToFirst()) {
+                do {
+
+                    val idCondition = it.getLong(
+                        it.getColumnIndexOrThrow("id")
+                    )
+
+                    // Obtener las recomendaciones asociadas
+                    val recommendations = mutableListOf<Pair<String?, String?>>()
+
+                    val recCursor = db.rawQuery(
+                        """
+                    SELECT title_recommendation, recommendation
+                    FROM general_recomendations
+                    WHERE id_condition = ?
+                    ORDER BY id
+                    """.trimIndent(),
+                        arrayOf(idCondition.toString())
+                    )
+
+                    recCursor.use { rec ->
+                        if (rec.moveToFirst()) {
+                            do {
+                                recommendations.add(
+                                    Pair(
+                                        rec.getString(0),
+                                        rec.getString(1)
+                                    )
+                                )
+                            } while (rec.moveToNext())
+                        }
+                    }
+
+                    // Crear objeto DiagnoseClass
+                    val diagnoseClass = DiagnoseClass(
+                        id = idCondition,
+                        idModelClass = it.getInt(
+                            it.getColumnIndexOrThrow("id_class_model")
+                        ),
+                        name = it.getString(
+                            it.getColumnIndexOrThrow("name")
+                        ),
+                        description = it.getString(
+                            it.getColumnIndexOrThrow("description")
+                        ),
+                        pest_taxonomy = it.getStringOrNull(
+                            it.getColumnIndexOrThrow("pest_taxonomy")
+                        ),
+
+                        titulo_recomendacion_1 = recommendations.getOrNull(0)?.first,
+                        recomendacion_1 = recommendations.getOrNull(0)?.second,
+
+                        titulo_recomendacion_2 = recommendations.getOrNull(1)?.first,
+                        recomendacion_2 = recommendations.getOrNull(1)?.second,
+
+                        titulo_recomendacion_3 = recommendations.getOrNull(2)?.first,
+                        recomendacion_3 = recommendations.getOrNull(2)?.second
+                    )
+
+                    list.add(diagnoseClass)
+
+                } while (it.moveToNext())
+            }
         }
-        cursor.close()
-        db.close()
+
         return list
     }
 
@@ -367,45 +424,109 @@ class DatabaseManager(context: Context){
         }
     }
 
-    fun getSintomasPorDiagnostico(id_diagnostico: Long): List<SintomaUI> {
-        val list = mutableListOf<SintomaUI>()
+    fun getConditionsByDiagnosis(id_diagnosis: Long): List<LeafConditionUI> {
+
+        val list = mutableListOf<LeafConditionUI>()
         val db = dbHelper.readableDatabase
 
-        // Unimos sintoma_detectado con clase_diagnostico basándonos en el id_clase
+        // Obtener condiciones detectadas y sus probabilidades
         val query = """
-        SELECT c.*, s.probabilidad 
-        FROM sintoma_detectado s
-        INNER JOIN clase_diagnostico c ON s.id_clase = c.id_clase
-        WHERE s.id_diagnostico = ?
-        ORDER BY s.probabilidad DESC
+        SELECT 
+            c.id,
+            c.id_class_model,
+            c.name,
+            c.pest_taxonomy,
+            c.description,
+            d.probability
+        FROM detected_leaf_conditions d
+        INNER JOIN leaf_conditions c ON d.id_condition = c.id
+        WHERE d.id_diagnosis = ?
+        ORDER BY d.probability DESC
     """.trimIndent()
 
-        val cursor = db.rawQuery(query, arrayOf(id_diagnostico.toString()))
+        val cursor = db.rawQuery(
+            query,
+            arrayOf(id_diagnosis.toString())
+        )
 
-        if (cursor.moveToFirst()) {
-            do {
-                // Leer todos los campos (ajusta los índices según tu tabla real)
-                val clase = DiagnoseClass(
-                    id = cursor.getLong(cursor.getColumnIndexOrThrow("id_clase")),
-                    idModelClass = cursor.getInt(cursor.getColumnIndexOrThrow("id_clase_modelo")),
-                    name = cursor.getString(cursor.getColumnIndexOrThrow("nombre")),
-                    pest_taxonomy = cursor.getString(cursor.getColumnIndexOrThrow("pest_taxonomy")),
-                    description = cursor.getString(cursor.getColumnIndexOrThrow("descripcion")),
-                    titulo_recomendacion_1 = cursor.getString(cursor.getColumnIndexOrThrow("titulo_recomendacion_1")),
-                    recomendacion_1 = cursor.getString(cursor.getColumnIndexOrThrow("recomendacion_1")),
-                    titulo_recomendacion_2 = cursor.getString(cursor.getColumnIndexOrThrow("titulo_recomendacion_2")),
-                    recomendacion_2 = cursor.getString(cursor.getColumnIndexOrThrow("recomendacion_2")),
-                    titulo_recomendacion_3 = cursor.getString(cursor.getColumnIndexOrThrow("titulo_recomendacion_3")),
-                    recomendacion_3 = cursor.getString(cursor.getColumnIndexOrThrow("recomendacion_3"))
-                )
+        cursor.use {
 
-                val probabilidad = cursor.getFloat(cursor.getColumnIndexOrThrow("probabilidad"))
+            if (it.moveToFirst()) {
+                do {
 
-                list.add(SintomaUI(clase, probabilidad))
-            } while (cursor.moveToNext())
+                    val idCondition = it.getLong(
+                        it.getColumnIndexOrThrow("id")
+                    )
+
+                    // Obtener recomendaciones de la condición
+                    val recommendations = mutableListOf<Pair<String?, String?>>()
+
+                    val recCursor = db.rawQuery(
+                        """
+                    SELECT title_recommendation, recommendation
+                    FROM general_recomendations
+                    WHERE id_condition = ?
+                    ORDER BY id
+                    """.trimIndent(),
+                        arrayOf(idCondition.toString())
+                    )
+
+                    recCursor.use { rec ->
+                        if (rec.moveToFirst()) {
+                            do {
+                                recommendations.add(
+                                    Pair(
+                                        rec.getString(0),
+                                        rec.getString(1)
+                                    )
+                                )
+                            } while (rec.moveToNext())
+                        }
+                    }
+
+                    // Construir objeto DiagnoseClass
+                    val clase = DiagnoseClass(
+                        id = idCondition,
+
+                        idModelClass = it.getInt(
+                            it.getColumnIndexOrThrow("id_class_model")
+                        ),
+
+                        name = it.getString(
+                            it.getColumnIndexOrThrow("name")
+                        ),
+
+                        pest_taxonomy = it.getStringOrNull(
+                            it.getColumnIndexOrThrow("pest_taxonomy")
+                        ),
+
+                        description = it.getString(
+                            it.getColumnIndexOrThrow("description")
+                        ),
+
+                        titulo_recomendacion_1 = recommendations.getOrNull(0)?.first,
+                        recomendacion_1 = recommendations.getOrNull(0)?.second,
+
+                        titulo_recomendacion_2 = recommendations.getOrNull(1)?.first,
+                        recomendacion_2 = recommendations.getOrNull(1)?.second,
+
+                        titulo_recomendacion_3 = recommendations.getOrNull(2)?.first,
+                        recomendacion_3 = recommendations.getOrNull(2)?.second
+                    )
+
+                    // Obtener probabilidad
+                    val probabilidad = it.getFloat(
+                        it.getColumnIndexOrThrow("probability")
+                    )
+
+                    list.add(
+                        LeafConditionUI(clase, probabilidad)
+                    )
+
+                } while (it.moveToNext())
+            }
         }
-        cursor.close()
-        db.close()
+
         return list
     }
 
@@ -416,11 +537,13 @@ class DatabaseManager(context: Context){
 
         val query = """
         SELECT
-            d.id_diagnostico,
+            d.id AS diagnosis_id,
             d.client_uuid AS diagnosis_uuid,
             d.created_date,
             d.server_id,
             d.sync_status,
+            d.side_leaf,
+
             i.client_uuid AS image_uuid,
             i.captured_at,
             i.optimized_file_path,
@@ -428,72 +551,125 @@ class DatabaseManager(context: Context){
             i.longitude,
             i.server_image_id,
             i.optimized_sync_status
-        FROM diagnostico d
-        INNER JOIN imagen i
-            ON d.id_imagen = i.id_imagen
+
+        FROM diagnoses d
+
+        INNER JOIN images i
+            ON d.id_image = i.id
+
         WHERE d.id_user = ?
           AND (
                 d.sync_status IN ('LOCAL', 'ERROR')
                 OR i.optimized_sync_status IN ('PENDING', 'ERROR')
           )
+
         ORDER BY d.created_date ASC
     """.trimIndent()
 
-        db.rawQuery(query, arrayOf(userId.toString())).use { cursor ->
+        db.rawQuery(
+            query,
+            arrayOf(userId.toString())
+        ).use { cursor ->
 
             while (cursor.moveToNext()) {
 
                 val diagnosisId = cursor.getLong(
-                    cursor.getColumnIndexOrThrow("id_diagnostico")
+                    cursor.getColumnIndexOrThrow("diagnosis_id")
                 )
 
-                val symptoms = getSintomasPorDiagnostico(diagnosisId).map {
-                    DetectedConditionSyncItem(
-                        id_model_class = it.clase.idModelClass,
-                        probability = it.probabilidad.toDouble()
-                    )
+                // Obtener condiciones detectadas del diagnóstico
+                val detectedLeafConditions = mutableListOf<DetectedLeafConditionSyncItem>()
+
+                val symptomsQuery = """
+                SELECT
+                    lc.id_class_model,
+                    dlc.probability
+
+                FROM detected_leaf_conditions dlc
+
+                INNER JOIN leaf_conditions lc
+                    ON dlc.id_condition = lc.id
+
+                WHERE dlc.id_diagnosis = ?
+
+                ORDER BY dlc.probability DESC
+            """.trimIndent()
+
+                db.rawQuery(
+                    symptomsQuery,
+                    arrayOf(diagnosisId.toString())
+                ).use { symptomCursor ->
+
+                    while (symptomCursor.moveToNext()) {
+
+                        detectedLeafConditions.add(
+                            DetectedLeafConditionSyncItem(
+                                id_class_model = symptomCursor.getInt(
+                                    symptomCursor.getColumnIndexOrThrow("id_class_model")
+                                ),
+                                probability = symptomCursor.getDouble(
+                                    symptomCursor.getColumnIndexOrThrow("probability")
+                                )
+                            )
+                        )
+                    }
                 }
 
+                // Construir objeto LocalDiagnosisSync
                 result.add(
                     LocalDiagnosisSync(
+
                         diagnosisId = diagnosisId,
+
                         diagnosisUuid = cursor.getString(
                             cursor.getColumnIndexOrThrow("diagnosis_uuid")
                         ),
+
                         imageUuid = cursor.getString(
                             cursor.getColumnIndexOrThrow("image_uuid")
                         ),
+
                         createdDate = cursor.getLong(
                             cursor.getColumnIndexOrThrow("created_date")
                         ),
+
                         capturedAt = cursor.getLong(
                             cursor.getColumnIndexOrThrow("captured_at")
                         ),
+
                         optimizedImagePath = cursor.getString(
                             cursor.getColumnIndexOrThrow("optimized_file_path")
                         ),
+
                         latitude = cursor.getDoubleOrNull(
                             cursor.getColumnIndexOrThrow("latitude")
                         ),
+
                         longitude = cursor.getDoubleOrNull(
                             cursor.getColumnIndexOrThrow("longitude")
                         ),
+
                         serverDiagnosisId = cursor.getLongOrNull(
                             cursor.getColumnIndexOrThrow("server_id")
                         ),
+
                         serverImageId = cursor.getLongOrNull(
                             cursor.getColumnIndexOrThrow("server_image_id")
                         ),
+
                         imageSyncStatus = cursor.getString(
                             cursor.getColumnIndexOrThrow("optimized_sync_status")
                         ),
+
                         diagnosisSyncStatus = cursor.getString(
                             cursor.getColumnIndexOrThrow("sync_status")
                         ),
+
                         sideLeaf = cursor.getString(
                             cursor.getColumnIndexOrThrow("side_leaf")
                         ),
-                        symptoms = symptoms
+
+                        detectedLeafConditions = detectedLeafConditions
                     )
                 )
             }
@@ -513,9 +689,9 @@ class DatabaseManager(context: Context){
         }
 
         db.update(
-            "diagnostico",
+            "diagnoses",
             values,
-            "id_diagnostico = ?",
+            "id = ?",
             arrayOf(diagnosisId.toString())
         )
 
@@ -536,7 +712,7 @@ class DatabaseManager(context: Context){
         }
 
         dbHelper.writableDatabase.update(
-            "imagen",
+            "images",
             values,
             "client_uuid = ?",
             arrayOf(imageUuid)
@@ -553,9 +729,9 @@ class DatabaseManager(context: Context){
         }
 
         dbHelper.writableDatabase.update(
-            "diagnostico",
+            "diagnoses",
             values,
-            "id_diagnostico = ?",
+            "id = ?",
             arrayOf(diagnosisId.toString())
         )
     }
@@ -564,7 +740,7 @@ class DatabaseManager(context: Context){
         val db = dbHelper.readableDatabase
 
         db.rawQuery(
-            "SELECT sync_status FROM diagnostico WHERE id_diagnostico = ?",
+            "SELECT sync_status FROM diagnoses WHERE id = ?",
             arrayOf(id.toString())
         ).use { cursor ->
             return if (cursor.moveToFirst()) cursor.getString(0) else null
@@ -575,7 +751,7 @@ class DatabaseManager(context: Context){
         val db = dbHelper.readableDatabase
 
         db.rawQuery(
-            "SELECT optimized_sync_status FROM imagen WHERE client_uuid = ?",
+            "SELECT optimized_sync_status FROM images WHERE client_uuid = ?",
             arrayOf(uuid)
         ).use { cursor ->
             return if (cursor.moveToFirst()) cursor.getString(0) else null
@@ -588,8 +764,8 @@ class DatabaseManager(context: Context){
         val cursor = db.rawQuery(
             """
         SELECT server_id
-        FROM diagnostico
-        WHERE id_diagnostico = ?
+        FROM diagnoses
+        WHERE id = ?
         """.trimIndent(),
             arrayOf(diagnosisId.toString())
         )

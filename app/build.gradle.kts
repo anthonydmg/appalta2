@@ -32,7 +32,7 @@ android {
             buildConfigField(
                 "String",
                 "API_BASE_URL",
-                "\"http://10.254.148.122:8000/api/\""
+                "\"http://10.129.167.84:8000/api/\""
             )
 
             applicationIdSuffix = ".local"

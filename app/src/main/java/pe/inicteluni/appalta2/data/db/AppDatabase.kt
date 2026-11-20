@@ -7,39 +7,417 @@ import android.database.sqlite.SQLiteOpenHelper
 class AppDatabase(context: Context):
     SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
     override fun onCreate(db: SQLiteDatabase){
-        // Tabla Clase
+        // Habilitar claves foráneas
+        db.setForeignKeyConstraintsEnabled(true)
+
+        // ==========================================
+        // CREACIÓN DE TABLAS
+        // ==========================================
+
+        // Tabla de condiciones de las hojas
         db.execSQL(
             """
-                    CREATE TABLE clase_diagnostico (
-                        id_clase INTEGER PRIMARY KEY AUTOINCREMENT,
-                        id_clase_modelo INTEGER NOT NULL,
-                        nombre TEXT NOT NULL,
-                        pest_taxonomy TEXT,
-                        descripcion TEXT,
-                        titulo_recomendacion_1 TEXT,
-                        recomendacion_1 TEXT,
-                        titulo_recomendacion_2 TEXT,
-                        recomendacion_2 TEXT,
-                        titulo_recomendacion_3 TEXT,
-                        recomendacion_3 TEXT
-                    )
-                """.trimIndent()
+            CREATE TABLE leaf_conditions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id_class_model INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                side_leaf TEXT NOT NULL
+                    CHECK (side_leaf IN ('haz', 'enves')),
+                pest_taxonomy TEXT,
+                description TEXT
+            )
+            """.trimIndent()
         )
 
-        // Insertar registros por defecto en la tabla Clase
-        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, pest_taxonomy, descripcion, titulo_recomendacion_1, recomendacion_1, titulo_recomendacion_2, recomendacion_2, titulo_recomendacion_3, recomendacion_3) VALUES (0,'Hoja Saludable',NULL, 'El haz de la hoja de palta se encuentra en buen estado, libre de plagas y daños foliares.', NULL, NULL, NULL, NULL, NULL, NULL)")
-        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, pest_taxonomy, descripcion, titulo_recomendacion_1, recomendacion_1, titulo_recomendacion_2, recomendacion_2, titulo_recomendacion_3, recomendacion_3) VALUES (1,'Hoja con Bronciado Foliar por Arañita Roja','Oligonychus punicae', 'El haz de la hoja de palta presenta signos de bronceado foliar lo cual es causado por plaga de Arañita Roja', 'Controla el polvo', 'Riega los caminos y lava el follaje, ya que el polvo acumulado favorece la multiplicación de esta plaga.', 'Evita el estrés', 'Mantén un riego adecuado y una fertilización balanceada en tus plantas.', 'Monitoreo', 'Revisa constantemente el haz de las hojas maduras, prestando especial atención durante periodos secos y cálidos.')")
-        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, pest_taxonomy, descripcion, titulo_recomendacion_1, recomendacion_1, titulo_recomendacion_2, recomendacion_2, titulo_recomendacion_3, recomendacion_3) VALUES (2,'Hoja con Punteado Cloritico por Mosca Blanca','Aleuropleurocelus sp.', 'El haz de la hoja presenta punteado clorótico ocasionado por la succión de savia por parte de la mosca blanca. Este daño se manifiesta como pequeñas manchas amarillentas distribuidas sobre la superficie foliar y puede afectar la capacidad fotosintética de la planta.','Mejora la ventilación', 'Realiza podas para airear la copa del árbol y elimina las malezas que sirven como refugio.', 'Lavados a presión', 'Utiliza lavados mecánicos para limpiar la mielecilla y reducir la fumagina.', 'Monitoreo', 'Inspecciona regularmente los brotes, flores y hojas tiernas para detectar los focos iniciales de infestación.')")
-        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, pest_taxonomy, descripcion, titulo_recomendacion_1, recomendacion_1, titulo_recomendacion_2, recomendacion_2, titulo_recomendacion_3, recomendacion_3) VALUES (3,'Hoja con Plaga de Queresas','Fiorinia sp.', 'El haz de la hoja presenta una infestación de queresas (Fiorinia sp.), insectos que se alimentan de la savia y provocan debilitamiento de los tejidos foliares.', 'Podas sanitarias', 'Elimina las ramas muy infestadas para mejorar la ventilación, ya que las queresas prefieren zonas internas y protegidas de la copa.', 'Manejo preventivo', 'Controla la presencia de hormigas, reduce el polvo y considera el uso preventivo de aceites agrícolas con buena cobertura.', 'Monitoreo', 'Revisa frutos, hojas y ramillas internas, buscando especialmente las \"ninfas móviles\" para aplicar un control oportuno.')")
-        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, pest_taxonomy, descripcion, titulo_recomendacion_1, recomendacion_1, titulo_recomendacion_2, recomendacion_2, titulo_recomendacion_3, recomendacion_3) VALUES (4,'Hoja con Plaga de Ninfas de Mosca Blanca','Aleuropleurocelus sp.', 'El enves de la hoja presenta una infestación de ninfas de mosca blanca (Aleuropleurocelus sp.), insectos que se alimentan de la savia y provocan manchas amarillentas distribuidas sobre la superficie foliar.', 'Podas sanitarias', 'Elimina las ramas muy infestadas para mejorar la ventilación, ya que las queresas prefieren zonas internas y protegidas de la copa.', 'Mejora la ventilación', 'Realiza podas para airear la copa del árbol y elimina las malezas que sirven como refugio.', 'Lavados a presión', 'Utiliza lavados mecánicos para limpiar la mielecilla y reducir la fumagina.')")
-        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, pest_taxonomy, descripcion, titulo_recomendacion_1, recomendacion_1, titulo_recomendacion_2, recomendacion_2, titulo_recomendacion_3, recomendacion_3) VALUES (5,'Hoja Saludable',NULL, 'El enves de la hoja de palta se encuentra en buen estado, libre de plagas y enfermedades.', NULL, NULL, NULL, NULL, NULL, NULL)")
-        db.execSQL("INSERT INTO clase_diagnostico (id_clase_modelo, nombre, pest_taxonomy, descripcion, titulo_recomendacion_1, recomendacion_1, titulo_recomendacion_2, recomendacion_2, titulo_recomendacion_3, recomendacion_3) VALUES (7,'Hoja con plaga de Queresas', 'Fiorinia sp.', 'El enves de la hoja de palta presenta de queresas (Fiorinia sp.), insectos que se alimentan de la savia y provocan debilitamiento de los tejidos foliares.', 'Podas sanitarias', 'Elimina las ramas muy infestadas para mejorar la ventilación, ya que las queresas prefieren zonas internas y protegidas de la copa.', 'Manejo preventivo', 'Controla la presencia de hormigas, reduce el polvo y considera el uso preventivo de aceites agrícolas con buena cobertura.', 'Monitoreo', 'Revisa frutos, hojas y ramillas internas, buscando especialmente las \"ninfas móviles\" para aplicar un control oportuno.')")
+        // Tabla de recomendaciones generales
+        db.execSQL(
+            """
+            CREATE TABLE general_recomendations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id_condition INTEGER NOT NULL,
+                title_recommendation TEXT,
+                recommendation TEXT,
+                FOREIGN KEY (id_condition) REFERENCES leaf_conditions(id)
+            )
+            """.trimIndent()
+        )
 
+
+        // ==========================================
+        // 1. HOJA SALUDABLE (HAZ) - MODELO 0
+        // ==========================================
+
+        db.execSQL(
+            """
+            INSERT INTO leaf_conditions (
+                id_class_model, name, side_leaf, pest_taxonomy, description
+            ) VALUES (
+                0,
+                'Hoja Saludable',
+                'haz',
+                NULL,
+                'El haz de la hoja de palta se encuentra en buen estado, libre de plagas y daños foliares.'
+            )
+            """.trimIndent()
+        )
+
+        val idHealthyHaz = db.rawQuery(
+            "SELECT last_insert_rowid()", null
+        ).use { cursor ->
+            cursor.moveToFirst()
+            cursor.getLong(0)
+        }
+
+
+        // ==========================================
+        // 2. ARAÑITA ROJA - MODELO 1
+        // ==========================================
+
+        db.execSQL(
+            """
+            INSERT INTO leaf_conditions (
+                id_class_model, name, side_leaf, pest_taxonomy, description
+            ) VALUES (
+                1,
+                'Hoja con Bronceado Foliar por Arañita Roja',
+                'haz',
+                'Oligonychus punicae',
+                'El haz de la hoja de palta presenta signos de bronceado foliar lo cual es causado por plaga de Arañita Roja.'
+            )
+            """.trimIndent()
+        )
+
+        val idRedMite = db.rawQuery(
+            "SELECT last_insert_rowid()", null
+        ).use { cursor ->
+            cursor.moveToFirst()
+            cursor.getLong(0)
+        }
+
+        // Recomendaciones de Arañita Roja
+
+        db.execSQL(
+            """
+            INSERT INTO general_recomendations (
+                id_condition, title_recommendation, recommendation
+            ) VALUES (
+                $idRedMite,
+                'Controla el polvo',
+                'Riega los caminos y lava el follaje, ya que el polvo acumulado favorece la multiplicación de esta plaga.'
+            )
+            """.trimIndent()
+        )
+
+        db.execSQL(
+            """
+            INSERT INTO general_recomendations (
+                id_condition, title_recommendation, recommendation
+            ) VALUES (
+                $idRedMite,
+                'Evita el estrés',
+                'Mantén un riego adecuado y una fertilización balanceada en tus plantas.'
+            )
+            """.trimIndent()
+        )
+
+        db.execSQL(
+            """
+            INSERT INTO general_recomendations (
+                id_condition, title_recommendation, recommendation
+            ) VALUES (
+                $idRedMite,
+                'Monitoreo',
+                'Revisa constantemente el haz de las hojas maduras, prestando especial atención durante periodos secos y cálidos.'
+            )
+            """.trimIndent()
+        )
+
+
+        // ==========================================
+        // 3. MOSCA BLANCA - MODELO 2
+        // ==========================================
+
+        db.execSQL(
+            """
+            INSERT INTO leaf_conditions (
+                id_class_model, name, side_leaf, pest_taxonomy, description
+            ) VALUES (
+                2,
+                'Hoja con Punteado Clorótico por Mosca Blanca',
+                'haz',
+                'Aleuropleurocelus sp.',
+                'El haz de la hoja presenta punteado clorótico ocasionado por la succión de savia por parte de la mosca blanca. Este daño se manifiesta como pequeñas manchas amarillentas distribuidas sobre la superficie foliar y puede afectar la capacidad fotosintética de la planta.'
+            )
+            """.trimIndent()
+        )
+
+        val idWhitefly = db.rawQuery(
+            "SELECT last_insert_rowid()", null
+        ).use { cursor ->
+            cursor.moveToFirst()
+            cursor.getLong(0)
+        }
+
+        // Recomendaciones de Mosca Blanca
+
+        db.execSQL(
+            """
+            INSERT INTO general_recomendations (
+                id_condition, title_recommendation, recommendation
+            ) VALUES (
+                $idWhitefly,
+                'Mejora la ventilación',
+                'Realiza podas para airear la copa del árbol y elimina las malezas que sirven como refugio.'
+            )
+            """.trimIndent()
+        )
+
+        db.execSQL(
+            """
+            INSERT INTO general_recomendations (
+                id_condition, title_recommendation, recommendation
+            ) VALUES (
+                $idWhitefly,
+                'Lavados a presión',
+                'Utiliza lavados mecánicos para limpiar la mielecilla y reducir la fumagina.'
+            )
+            """.trimIndent()
+        )
+
+        db.execSQL(
+            """
+            INSERT INTO general_recomendations (
+                id_condition, title_recommendation, recommendation
+            ) VALUES (
+                $idWhitefly,
+                'Monitoreo',
+                'Inspecciona regularmente los brotes, flores y hojas tiernas para detectar los focos iniciales de infestación.'
+            )
+            """.trimIndent()
+        )
+
+
+        // ==========================================
+        // 4. QUERESAS (HAZ) - MODELO 3
+        // ==========================================
+
+        db.execSQL(
+            """
+            INSERT INTO leaf_conditions (
+                id_class_model, name, side_leaf, pest_taxonomy, description
+            ) VALUES (
+                3,
+                'Hoja con Plaga de Queresas',
+                'haz',
+                'Fiorinia sp.',
+                'El haz de la hoja presenta una infestación de queresas (Fiorinia sp.), insectos que se alimentan de la savia y provocan debilitamiento de los tejidos foliares.'
+            )
+            """.trimIndent()
+        )
+
+        val idScaleInsectsHaz = db.rawQuery(
+            "SELECT last_insert_rowid()", null
+        ).use { cursor ->
+            cursor.moveToFirst()
+            cursor.getLong(0)
+        }
+
+        // Recomendaciones de Queresas (haz)
+
+        db.execSQL(
+            """
+            INSERT INTO general_recomendations (
+                id_condition, title_recommendation, recommendation
+            ) VALUES (
+                $idScaleInsectsHaz,
+                'Podas sanitarias',
+                'Elimina las ramas muy infestadas para mejorar la ventilación, ya que las queresas prefieren zonas internas y protegidas de la copa.'
+            )
+            """.trimIndent()
+        )
+
+        db.execSQL(
+            """
+            INSERT INTO general_recomendations (
+                id_condition, title_recommendation, recommendation
+            ) VALUES (
+                $idScaleInsectsHaz,
+                'Manejo preventivo',
+                'Controla la presencia de hormigas, reduce el polvo y considera el uso preventivo de aceites agrícolas con buena cobertura.'
+            )
+            """.trimIndent()
+        )
+
+        db.execSQL(
+            """
+            INSERT INTO general_recomendations (
+                id_condition, title_recommendation, recommendation
+            ) VALUES (
+                $idScaleInsectsHaz,
+                'Monitoreo',
+                'Revisa frutos, hojas y ramillas internas, buscando especialmente las ninfas móviles para aplicar un control oportuno.'
+            )
+            """.trimIndent()
+        )
+
+
+        // ==========================================
+        // 5. NINFAS DE MOSCA BLANCA (ENVÉS) - MODELO 4
+        // ==========================================
+
+        db.execSQL(
+            """
+            INSERT INTO leaf_conditions (
+                id_class_model, name, side_leaf, pest_taxonomy, description
+            ) VALUES (
+                4,
+                'Hoja con Plaga de Ninfas de Mosca Blanca',
+                'enves',
+                'Aleuropleurocelus sp.',
+                'El envés de la hoja presenta una infestación de ninfas de mosca blanca (Aleuropleurocelus sp.), insectos que se alimentan de la savia y provocan manchas amarillentas distribuidas sobre la superficie foliar.'
+            )
+            """.trimIndent()
+        )
+
+        val idWhiteflyNymphs = db.rawQuery(
+            "SELECT last_insert_rowid()", null
+        ).use { cursor ->
+            cursor.moveToFirst()
+            cursor.getLong(0)
+        }
+
+        // Recomendaciones de Ninfas de Mosca Blanca
+
+        db.execSQL(
+            """
+            INSERT INTO general_recomendations (
+                id_condition, title_recommendation, recommendation
+            ) VALUES (
+                $idWhiteflyNymphs,
+                'Podas sanitarias',
+                'Elimina las ramas muy infestadas para mejorar la ventilación, ya que las queresas prefieren zonas internas y protegidas de la copa.'
+            )
+            """.trimIndent()
+        )
+
+        db.execSQL(
+            """
+            INSERT INTO general_recomendations (
+                id_condition, title_recommendation, recommendation
+            ) VALUES (
+                $idWhiteflyNymphs,
+                'Mejora la ventilación',
+                'Realiza podas para airear la copa del árbol y elimina las malezas que sirven como refugio.'
+            )
+            """.trimIndent()
+        )
+
+        db.execSQL(
+            """
+            INSERT INTO general_recomendations (
+                id_condition, title_recommendation, recommendation
+            ) VALUES (
+                $idWhiteflyNymphs,
+                'Lavados a presión',
+                'Utiliza lavados mecánicos para limpiar la mielecilla y reducir la fumagina.'
+            )
+            """.trimIndent()
+        )
+
+
+        // ==========================================
+        // 6. HOJA SALUDABLE (ENVÉS) - MODELO 5
+        // ==========================================
+
+        db.execSQL(
+            """
+            INSERT INTO leaf_conditions (
+                id_class_model, name, side_leaf, pest_taxonomy, description
+            ) VALUES (
+                5,
+                'Hoja Saludable',
+                'enves',
+                NULL,
+                'El envés de la hoja de palta se encuentra en buen estado, libre de plagas y enfermedades.'
+            )
+            """.trimIndent()
+        )
+
+        val idHealthyUnderside = db.rawQuery(
+            "SELECT last_insert_rowid()", null
+        ).use { cursor ->
+            cursor.moveToFirst()
+            cursor.getLong(0)
+        }
+
+
+        // ==========================================
+        // 7. QUERESAS (ENVÉS) - MODELO 7
+        // ==========================================
+
+        db.execSQL(
+            """
+            INSERT INTO leaf_conditions (
+                id_class_model, name, side_leaf, pest_taxonomy, description
+            ) VALUES (
+                7,
+                'Hoja con plaga de Queresas',
+                'enves',
+                'Fiorinia sp.',
+                'El envés de la hoja de palta presenta una infestación de queresas (Fiorinia sp.), insectos que se alimentan de la savia y provocan debilitamiento de los tejidos foliares.'
+            )
+            """.trimIndent()
+        )
+
+        val idScaleInsectsUnderside = db.rawQuery(
+            "SELECT last_insert_rowid()", null
+        ).use { cursor ->
+            cursor.moveToFirst()
+            cursor.getLong(0)
+        }
+
+        // Recomendaciones de Queresas (envés)
+
+        db.execSQL(
+            """
+            INSERT INTO general_recomendations (
+                id_condition, title_recommendation, recommendation
+            ) VALUES (
+                $idScaleInsectsUnderside,
+                'Podas sanitarias',
+                'Elimina las ramas muy infestadas para mejorar la ventilación, ya que las queresas prefieren zonas internas y protegidas de la copa.'
+            )
+            """.trimIndent()
+        )
+
+        db.execSQL(
+            """
+            INSERT INTO general_recomendations (
+                id_condition, title_recommendation, recommendation
+            ) VALUES (
+                $idScaleInsectsUnderside,
+                'Manejo preventivo',
+                'Controla la presencia de hormigas, reduce el polvo y considera el uso preventivo de aceites agrícolas con buena cobertura.'
+            )
+            """.trimIndent()
+        )
+
+        db.execSQL(
+            """
+            INSERT INTO general_recomendations (
+                id_condition, title_recommendation, recommendation
+            ) VALUES (
+                $idScaleInsectsUnderside,
+                'Monitoreo',
+                'Revisa frutos, hojas y ramillas internas, buscando especialmente las ninfas móviles para aplicar un control oportuno.'
+            )
+            """.trimIndent()
+        )
         // Tabla Imagen
         db.execSQL(
             """
-                     CREATE TABLE IF NOT EXISTS imagen (
-                        id_imagen INTEGER PRIMARY KEY AUTOINCREMENT,
+                     CREATE TABLE IF NOT EXISTS images (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
                 
                         -- Identificador global de la imagen
                         client_uuid TEXT,
@@ -86,8 +464,8 @@ class AppDatabase(context: Context):
         // Tabla Diagnostico
         db.execSQL(
             """
-                     CREATE TABLE IF NOT EXISTS diagnostico (
-                        id_diagnostico INTEGER PRIMARY KEY AUTOINCREMENT,
+                     CREATE TABLE IF NOT EXISTS diagnoses (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
                 
                         -- Identificador global generado en Android
                         client_uuid TEXT,
@@ -97,14 +475,18 @@ class AppDatabase(context: Context):
                 
                         -- Información del diagnóstico
                         created_date INTEGER NOT NULL,
-                
+                        
+                         -- Cara de la hoja analizada
+                        side_leaf TEXT 
+                             CHECK (side_leaf IN ('haz', 'enves')),
+    
                         -- Relaciones
-                        id_imagen INTEGER NOT NULL,
+                        id_image INTEGER NOT NULL,
                         id_user INTEGER NOT NULL,
                 
                         -- Estado de sincronización
                         sync_status TEXT DEFAULT 'LOCAL'
-                            CHECK (sync_status IN ('LOCAL', 'SYNCED', 'ERROR')),
+                            CHECK (sync_status IN ('LOCAL', "DATA_SYNCED", 'SYNCED', 'ERROR')),
                 
                         -- Procedencia del diagnóstico
                         source TEXT DEFAULT 'LOCAL'
@@ -113,23 +495,23 @@ class AppDatabase(context: Context):
                         FOREIGN KEY (id_user)
                             REFERENCES users(id),
                 
-                        FOREIGN KEY (id_imagen)
-                            REFERENCES imagen(id_imagen)
+                        FOREIGN KEY (id_image)
+                            REFERENCES images(id)
                             ON DELETE CASCADE
                     )
                 """.trimIndent()
         )
 
-        // 2. Tabla de Resultados Multi-etiqueta (Las plagas encontradas)
+        // Tabla de Resultados Multi-etiqueta
         db.execSQL(
             """
-            CREATE TABLE IF NOT EXISTS sintoma_detectado (
-                id_sintoma INTEGER PRIMARY KEY AUTOINCREMENT,
-                id_diagnostico INTEGER NOT NULL,
-                id_clase INTEGER NOT NULL,
-                probabilidad REAL NOT NULL,
-                FOREIGN KEY(id_diagnostico) REFERENCES diagnostico(id_diagnostico) ON DELETE CASCADE,
-                FOREIGN KEY(id_clase) REFERENCES clase_diagnostico(id_clase)
+            CREATE TABLE IF NOT EXISTS detected_leaf_conditions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id_diagnosis INTEGER NOT NULL,
+                id_condition INTEGER NOT NULL,
+                probability REAL NOT NULL,
+                FOREIGN KEY(id_diagnosis) REFERENCES diagnoses(id) ON DELETE CASCADE,
+                FOREIGN KEY(id_condition) REFERENCES leaf_conditions(id)
             )
         """.trimIndent()
         )
@@ -137,19 +519,22 @@ class AppDatabase(context: Context):
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion >= 29) {
-            // 29 -> 30: la cuenta admin precargada tenía una contraseña fija conocida (login offline
-            // en cualquier equipo). Se invalida su contraseña sin borrar el historial de diagnósticos:
-            // "!" nunca coincide con un hash SHA-256; un login online válido la vuelve a guardar.
-            db.execSQL("UPDATE users SET password_hash = '!' WHERE email = 'admin.palta2@inictel-uni.edu.pe'")
-            return
-        }
-        // Versiones muy antiguas: esquema incompatible, se recrea desde cero
+
+        // 1. Eliminar tablas dependientes del esquema nuevo
+        db.execSQL("DROP TABLE IF EXISTS detected_leaf_conditions")
+        db.execSQL("DROP TABLE IF EXISTS general_recomendations")
+        db.execSQL("DROP TABLE IF EXISTS diagnoses")
+
+        // 2. Eliminar tablas dependientes del esquema anterior
         db.execSQL("DROP TABLE IF EXISTS sintoma_detectado")
         db.execSQL("DROP TABLE IF EXISTS diagnostico")
+
+        // 3. Eliminar tablas principales anteriores y nuevas
+        db.execSQL("DROP TABLE IF EXISTS leaf_conditions")
         db.execSQL("DROP TABLE IF EXISTS imagen")
-        db.execSQL("DROP TABLE IF EXISTS clase_diagnostico")
+        db.execSQL("DROP TABLE IF EXISTS images")
         db.execSQL("DROP TABLE IF EXISTS users")
+
         onCreate(db)
     }
 
@@ -161,7 +546,7 @@ class AppDatabase(context: Context):
 
     companion object {
         const val DATABASE_NAME = "app_database.db"
-        const val DATABASE_VERSION = 32
+        const val DATABASE_VERSION = 44
 
     }
 }

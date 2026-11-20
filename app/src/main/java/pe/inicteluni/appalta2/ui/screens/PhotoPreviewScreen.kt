@@ -59,23 +59,22 @@ import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import pe.inicteluni.appalta2.R
 import pe.inicteluni.appalta2.data.db.DatabaseManager
-import pe.inicteluni.appalta2.data.db.SintomaUI
-import pe.inicteluni.appalta2.data.models.DiagnoseClass
+import pe.inicteluni.appalta2.data.db.LeafConditionUI
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PhotoPreviewScreen(uri: String, id_diagnostico: Long, navController: NavController) {
+fun PhotoPreviewScreen(uri: String, id_diagnosis: Long, navController: NavController) {
     val context = LocalContext.current
     val dbManager = remember { DatabaseManager(context) }
 
     // Lista de plagas detectadas en esta foto específica
-    val detectedSymptoms = remember { mutableStateListOf<SintomaUI>() }
+    val detectedSymptoms = remember { mutableStateListOf<LeafConditionUI>() }
 
     // ESTADO CLAVE: Guarda cuál chip está seleccionado actualmente
-    var selectedSymptom by remember { mutableStateOf<SintomaUI?>(null) }
+    var selectedSymptom by remember { mutableStateOf<LeafConditionUI?>(null) }
 
     val imageUri = remember(uri) { Uri.parse(Uri.decode(uri)) }
 
@@ -87,7 +86,7 @@ fun PhotoPreviewScreen(uri: String, id_diagnostico: Long, navController: NavCont
 
         // NOTA: Aquí llamas a la función de tu dbManager que hace el JOIN
         // (Te dejo el código SQL de esta función más abajo)
-        val sintomasDesdeBD = dbManager.getSintomasPorDiagnostico(id_diagnostico)
+        val sintomasDesdeBD = dbManager.getConditionsByDiagnosis(id_diagnosis)
         detectedSymptoms.addAll(sintomasDesdeBD)
 
         // Seleccionamos por defecto la primera plaga para que no aparezca en blanco

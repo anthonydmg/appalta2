@@ -88,7 +88,7 @@ class DiagnosisSyncRepository(
                                 side_leaf = diagnosis.sideLeaf,
                                 latitude = diagnosis.latitude,
                                 longitude = diagnosis.longitude,
-                                symptoms = diagnosis.symptoms
+                                detectedLeafConditions = diagnosis.detectedLeafConditions
                             )
                         }
                     )

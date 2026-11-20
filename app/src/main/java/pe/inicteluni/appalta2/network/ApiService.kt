@@ -135,14 +135,14 @@ interface ApiService {
         @Query("limit") limit: Int? = null
     ): Response<SensorMeasurementHistoryResponse>
 
-    @POST("api/v1/diagnoses/sync/metadata")
+    @POST("v1/diagnoses/sync/metadata")
     suspend fun syncDiagnosisMetadata(
         @Header("Authorization") token: String,
         @Body request: DiagnosisSyncRequest
     ): Response<DiagnosisSyncResponse>
 
     @Multipart
-    @POST("api/v1/images/optimized/batch")
+    @POST("v1/images/optimized/batch")
     suspend fun uploadOptimizedImages(
         @Header("Authorization") token: String,
         @Part files: List<MultipartBody.Part>
