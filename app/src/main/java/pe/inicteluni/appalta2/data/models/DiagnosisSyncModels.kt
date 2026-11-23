@@ -18,7 +18,7 @@ data class LocalDiagnosisSync(
     val imageSyncStatus: String,
     val diagnosisSyncStatus: String,
     val sideLeaf: String,
-    val symptoms: List<DetectedConditionSyncItem>
+    val detectedLeafConditions: List<DetectedLeafConditionSyncItem>
 )
 
 data class DiagnosisSyncRequest(
@@ -33,11 +33,11 @@ data class DiagnosisSyncItem(
     val side_leaf: String,
     val latitude: Double?,
     val longitude: Double?,
-    val symptoms: List<DetectedConditionSyncItem>
+    val detectedLeafConditions: List<DetectedLeafConditionSyncItem>
 )
 
-data class DetectedConditionSyncItem(
-    val id_model_class: Int,
+data class DetectedLeafConditionSyncItem(
+    val id_class_model: Int,
     val probability: Double
 )
 

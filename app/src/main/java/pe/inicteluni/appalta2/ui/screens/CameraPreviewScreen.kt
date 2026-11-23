@@ -314,11 +314,12 @@ fun CameraPreviewScreen(
                 if (idImage == -1L) {
                     throw Exception("Error guardando imagen en SQLite")
                 }
-
+                val faceId = resultado.face?.first
                 // 4. Insertar diagnóstico
                 val idDiagnosis = dbManager.insertDiagnosis(
                     creationDate = current_date,
                     idImage = idImage,
+                    side_leaf = if (faceId == 0) "haz" else "enves",
                     idUser = user_id
                 )
 
@@ -327,11 +328,11 @@ fun CameraPreviewScreen(
                 }
 
 
+
                 resultado.states.forEach { (predId, predScore) ->
 
                     var id_clase = predId
                     // 0 = Haz, 1 = Envés
-                    val faceId = resultado.face?.first
 
                     if (faceId == 1) {
                         id_clase = when (id_clase) {
@@ -343,10 +344,10 @@ fun CameraPreviewScreen(
 
                     diagnoses_class.getOrNull(id_clase)?.let { found ->
 
-                        dbManager.insertSintomaDetectado(
-                            id_diagnostico = idDiagnosis,
-                            id_clase = found.id,
-                            probabilidad = predScore
+                        dbManager.insertDetectedLeafCondition(
+                            id_diagnosis = idDiagnosis,
+                            id_condition = found.id,
+                            probability = predScore
                         )
                     }
                 }
@@ -556,7 +557,7 @@ fun CameraPreviewScreen(
                             }
 
                             takePhoto()
-                                  },
+                        },
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = GreenPrimary,

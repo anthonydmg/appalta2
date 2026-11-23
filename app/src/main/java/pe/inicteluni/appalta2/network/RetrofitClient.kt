@@ -34,6 +34,15 @@ object RetrofitClient {
         build(client).create(AgriSenseApi::class.java)
     }
 
+    val agroclimaticStreamApi: AgroclimaticStreamApi by lazy {
+        val client = baseClient.newBuilder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(300, TimeUnit.SECONDS)
+            .callTimeout(0, TimeUnit.SECONDS)
+            .build()
+
+        build(client).create(AgroclimaticStreamApi::class.java)
+    }
     private fun build(client: OkHttpClient): Retrofit =
         Retrofit.Builder()
             .baseUrl(BASE_URL)
