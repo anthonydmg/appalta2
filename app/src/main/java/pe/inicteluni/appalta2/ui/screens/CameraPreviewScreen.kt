@@ -557,7 +557,7 @@ fun CameraPreviewScreen(
                             }
 
                             takePhoto()
-                                  },
+                        },
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = GreenPrimary,

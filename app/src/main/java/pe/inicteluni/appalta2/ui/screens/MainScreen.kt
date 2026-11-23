@@ -100,81 +100,81 @@ fun MainScreen(
             }
         }
     ) { padding ->
-           NavHost(
-                navController = innerNavController,
-                startDestination = "home",
-                modifier = Modifier.padding(padding)
-           ){
-                composable("home") {
-                    HomeScreen(
-                        innerNavController,
-                        userViewModel,
-                        onLogout = {
+        NavHost(
+            navController = innerNavController,
+            startDestination = "home",
+            modifier = Modifier.padding(padding)
+        ){
+            composable("home") {
+                HomeScreen(
+                    innerNavController,
+                    userViewModel,
+                    onLogout = {
                         onLogout()
                     })
-                }
+            }
 
-                composable("station") { StationSelectionScreen(
-                    onStationClick = { station -> innerNavController.navigate("station-detail")
+            composable("station") { StationSelectionScreen(
+                onStationClick = { station -> innerNavController.navigate("station-detail")
+                },
+                viewModel = stationViewModel
+            ) }
+
+            composable("station-detail") {
+                StationDetailScreen(
+                    onBackClick = { innerNavController.popBackStack() },
+                    onMetricClick = { metricId ->
+                        innerNavController.navigate("history/$metricId")
                     },
+                    onAskAiClick = { innerNavController.navigate("station-chat") },
                     viewModel = stationViewModel
-                ) }
+                )
+            }
 
-                composable("station-detail") {
-                    StationDetailScreen(
-                        onBackClick = { innerNavController.popBackStack() },
-                        onMetricClick = { metricId ->
-                            innerNavController.navigate("history/$metricId")
-                        },
-                        onAskAiClick = { innerNavController.navigate("station-chat") },
-                        viewModel = stationViewModel
-                    )
-                }
-
-                // Chat del asistente IA: pantalla completa (sin barra inferior)
-                composable("station-chat") {
-                    val station by stationViewModel.selectedStation.collectAsState()
-                    station?.let {
-                        StationChatScreen(
-                            stationCode = it.station_code,
-                            stationName = it.name,
-                            viewModel = chatViewModel,
-                            onBackClick = { innerNavController.popBackStack() }
-                        )
-                    }
-                }
-
-                composable("history/{metricId}") { backStackEntry ->
-                    val metricId = backStackEntry.arguments?.getString("metricId") ?: "temp"
-                    MetricHistoryScreen(
-                        metricId = metricId,
-                        viewModel = stationViewModel,
+            // Chat del asistente IA: pantalla completa (sin barra inferior)
+            composable("station-chat") {
+                val station by stationViewModel.selectedStation.collectAsState()
+                station?.let {
+                    StationChatScreen(
+                        stationCode = it.station_code,
+                        stationName = it.name,
+                        viewModel = chatViewModel,
                         onBackClick = { innerNavController.popBackStack() }
                     )
                 }
-                composable("history") {  HistoryScreen(
-                    innerNavController,
-                    userViewModel,
-                    syncViewModel = diagnosisSyncViewModel
-                ) }
-                composable("guide") { GuideScreen( onTakePhotoClick = { innerNavController.popBackStack() }) }
-                // Pantallas que no tendran bottonBar
-                composable("cameraPreview") { CameraPreviewScreen(innerNavController, userViewModel) }
-                composable("photoPreview/{uri}/{id_diagnostico}",
-                    arguments = listOf(
-                        navArgument("uri") {type = NavType.StringType},
-                        navArgument("id_diagnostico"){type = NavType.LongType}
-                    )
-                ) { backStackEntry ->
-                    val encodedUri = backStackEntry.arguments?.getString("uri")?: ""
-                    val decodedUri = Uri.decode(encodedUri)
-                    val id_diagnostico = backStackEntry.arguments?.getLong("id_diagnostico")?: 0
-
-                    PhotoPreviewScreen(uri = decodedUri,
-                        id_diagnosis = id_diagnostico,
-                        navController = innerNavController)
-                }
             }
+
+            composable("history/{metricId}") { backStackEntry ->
+                val metricId = backStackEntry.arguments?.getString("metricId") ?: "temp"
+                MetricHistoryScreen(
+                    metricId = metricId,
+                    viewModel = stationViewModel,
+                    onBackClick = { innerNavController.popBackStack() }
+                )
+            }
+            composable("history") {  HistoryScreen(
+                innerNavController,
+                userViewModel,
+                syncViewModel = diagnosisSyncViewModel
+            ) }
+            composable("guide") { GuideScreen( onTakePhotoClick = { innerNavController.popBackStack() }) }
+            // Pantallas que no tendran bottonBar
+            composable("cameraPreview") { CameraPreviewScreen(innerNavController, userViewModel) }
+            composable("photoPreview/{uri}/{id_diagnostico}",
+                arguments = listOf(
+                    navArgument("uri") {type = NavType.StringType},
+                    navArgument("id_diagnostico"){type = NavType.LongType}
+                )
+            ) { backStackEntry ->
+                val encodedUri = backStackEntry.arguments?.getString("uri")?: ""
+                val decodedUri = Uri.decode(encodedUri)
+                val id_diagnostico = backStackEntry.arguments?.getLong("id_diagnostico")?: 0
+
+                PhotoPreviewScreen(uri = decodedUri,
+                    id_diagnosis = id_diagnostico,
+                    navController = innerNavController)
+            }
+        }
     }
 
 }

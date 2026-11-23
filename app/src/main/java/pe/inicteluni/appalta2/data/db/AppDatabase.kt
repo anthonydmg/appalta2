@@ -209,8 +209,8 @@ class AppDatabase(context: Context):
                 3,
                 'Hoja con Plaga de Queresas',
                 'haz',
-                'Fiorinia sp.',
-                'El haz de la hoja presenta una infestación de queresas (Fiorinia sp.), insectos que se alimentan de la savia y provocan debilitamiento de los tejidos foliares.'
+                'Fiorinia fioriniae',
+                'El haz de la hoja presenta una infestación de queresas (Fiorinia fioriniae), insectos que se alimentan de la savia y provocan debilitamiento de los tejidos foliares.'
             )
             """.trimIndent()
         )
@@ -363,8 +363,8 @@ class AppDatabase(context: Context):
                 7,
                 'Hoja con plaga de Queresas',
                 'enves',
-                'Fiorinia sp.',
-                'El envés de la hoja de palta presenta una infestación de queresas (Fiorinia sp.), insectos que se alimentan de la savia y provocan debilitamiento de los tejidos foliares.'
+                'Fiorinia fioriniae',
+                'El envés de la hoja de palta presenta una infestación de queresas (Fiorinia fioriniae), insectos que se alimentan de la savia y provocan debilitamiento de los tejidos foliares.'
             )
             """.trimIndent()
         )
@@ -546,7 +546,7 @@ class AppDatabase(context: Context):
 
     companion object {
         const val DATABASE_NAME = "app_database.db"
-        const val DATABASE_VERSION = 44
+        const val DATABASE_VERSION = 45
 
     }
 }

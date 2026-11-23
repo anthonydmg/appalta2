@@ -21,13 +21,13 @@ data class LoginRequest(
 )
 
 data class RegisterRequest(
-   val email: String,
-   val password: String,
-   val firstname: String,
-   val father_lastname: String,
-   val mother_lastname: String,
-   val document_of_identity: String,
-   val cellphone: String
+    val email: String,
+    val password: String,
+    val firstname: String,
+    val father_lastname: String,
+    val mother_lastname: String,
+    val document_of_identity: String,
+    val cellphone: String
 )
 
 data class UserInfo(
