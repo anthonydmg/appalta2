@@ -32,7 +32,13 @@ android {
             buildConfigField(
                 "String",
                 "API_BASE_URL",
-                "\"http://10.129.167.122:8000/api/\""
+                "\"http://10.154.137.122:8000/api/\"" //"\"https://barrier-diving-recite.ngrok-free.dev/api/\""
+            )
+
+            buildConfigField(
+                "String",
+                "TITILER_BASE_URL",
+                "\"http://10.154.137.122:8001/\""
             )
 
             applicationIdSuffix = ".local"
@@ -47,6 +53,12 @@ android {
                 "\"https://proyectos-didt.inictel-uni.edu.pe/api/dev-palta/\""
             )
 
+            buildConfigField(
+                "String",
+                "TITILER_BASE_URL",
+                "\"https://TU-DOMINIO-TITILER.ngrok-free.dev/\""
+            )
+
             applicationIdSuffix = ".dev"
         }
 
@@ -57,6 +69,12 @@ android {
                 "String",
                 "API_BASE_URL",
                 "\"https://proyectos-didt.inictel-uni.edu.pe/api/palta/\""
+            )
+
+            buildConfigField(
+                "String",
+                "TITILER_BASE_URL",
+                "\"https://TU-DOMINIO-TITILER.ngrok-free.dev/\""
             )
         }
     }

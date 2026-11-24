@@ -43,6 +43,10 @@ object RetrofitClient {
 
         build(client).create(AgroclimaticStreamApi::class.java)
     }
+
+    val mapsApi: MapsApiService by lazy {
+        build(baseClient).create(MapsApiService::class.java)
+    }
     private fun build(client: OkHttpClient): Retrofit =
         Retrofit.Builder()
             .baseUrl(BASE_URL)
