@@ -30,7 +30,8 @@ import pe.inicteluni.appalta2.ui.viewmodels.ChatViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.DiagnosisSyncViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.StationViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.UserViewModel
-
+import androidx.compose.material.icons.filled.Map
+import androidx.navigation.navArgument
 @Composable
 fun MainScreen(
     navController: NavHostController,
@@ -43,7 +44,15 @@ fun MainScreen(
     val backStackEntry by innerNavController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination?.route?: ""
     // Rutas que si deben mostrar NavegationBar
-    val bottomBarRoutes = listOf("home", "history", "station", "station-detail")
+    val bottomBarRoutes = listOf(
+        "home",
+        "history",
+        "station",
+        "station-detail",
+        "mosaics"
+    )
+
+
 
     Scaffold(
         bottomBar = {
@@ -88,6 +97,31 @@ fun MainScreen(
                         )
                         },
                         label = { Text("Estacion") },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Color(0xFF1A793F),
+                            unselectedIconColor = Color.Gray,
+                            selectedTextColor = Color(0xFF1A793F),
+                            unselectedTextColor = Color.Gray,
+                            indicatorColor = Color.Transparent
+                        )
+                    )
+
+                    NavigationBarItem(
+                        selected = currentDestination == "mosaics",
+                        onClick = {
+                            innerNavController.navigate("mosaics") {
+                                launchSingleTop = true
+                            }
+                        },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.Map,
+                                contentDescription = "Mapas"
+                            )
+                        },
+                        label = {
+                            Text("Mapas")
+                        },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = Color(0xFF1A793F),
                             unselectedIconColor = Color.Gray,
@@ -173,6 +207,35 @@ fun MainScreen(
                 PhotoPreviewScreen(uri = decodedUri,
                     id_diagnosis = id_diagnostico,
                     navController = innerNavController)
+            }
+
+            composable("mosaics") {
+                MosaicsScreen(
+                    onFlightClick = { flightId ->
+                        innerNavController.navigate("map-viewer/$flightId")
+                    }
+                )
+            }
+
+            // Visor geoespacial
+            composable(
+                route = "map-viewer/{flightId}",
+                arguments = listOf(
+                    navArgument("flightId") {
+                        type = NavType.StringType
+                    }
+                )
+            ) { backStackEntry ->
+
+                val flightId = backStackEntry.arguments
+                    ?.getString("flightId") ?: return@composable
+
+                MapViewerScreen(
+                    flightId = flightId,
+                    onBackClick = {
+                        innerNavController.popBackStack()
+                    }
+                )
             }
         }
     }
