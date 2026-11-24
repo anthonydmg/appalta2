@@ -2,6 +2,7 @@ package pe.inicteluni.appalta2.network
 
 
 import okhttp3.ResponseBody
+import pe.inicteluni.appalta2.data.models.NdviSummaryResponse
 import pe.inicteluni.appalta2.data.models.TileJsonResponse
 import retrofit2.Response
 import retrofit2.http.GET
@@ -18,4 +19,9 @@ interface MapsApiService {
     suspend fun getTreesNdvi(
         @Path("flightId") flightId: String
     ): Response<ResponseBody>
+
+    @GET("v1/maps/flights/{flightId}/trees/ndvi/summary")
+    suspend fun getTreesNdviSummary(
+        @Path("flightId") flightId: String
+    ): Response<NdviSummaryResponse>
 }

@@ -32,13 +32,14 @@ android {
             buildConfigField(
                 "String",
                 "API_BASE_URL",
-                "\"http://10.154.137.122:8000/api/\"" //"\"https://barrier-diving-recite.ngrok-free.dev/api/\""
+                "\"http://10.154.137.84:8000/api/\""
             )
+
 
             buildConfigField(
                 "String",
                 "TITILER_BASE_URL",
-                "\"http://10.154.137.122:8001/\""
+                "\"http://10.154.137.84:8001/\""
             )
 
             applicationIdSuffix = ".local"
