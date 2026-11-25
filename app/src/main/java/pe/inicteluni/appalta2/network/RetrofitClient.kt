@@ -47,6 +47,11 @@ object RetrofitClient {
     val mapsApi: MapsApiService by lazy {
         build(baseClient).create(MapsApiService::class.java)
     }
+
+    val cropFieldsApi: CropFieldsApiService by lazy {
+        build(baseClient).create(CropFieldsApiService::class.java)
+    }
+
     private fun build(client: OkHttpClient): Retrofit =
         Retrofit.Builder()
             .baseUrl(BASE_URL)

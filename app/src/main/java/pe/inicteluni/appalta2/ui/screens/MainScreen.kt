@@ -32,6 +32,8 @@ import pe.inicteluni.appalta2.ui.viewmodels.StationViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.UserViewModel
 import androidx.compose.material.icons.filled.Map
 import androidx.navigation.navArgument
+import pe.inicteluni.appalta2.ui.viewmodels.CropFieldsViewModel
+
 @Composable
 fun MainScreen(
     navController: NavHostController,
@@ -39,6 +41,7 @@ fun MainScreen(
     stationViewModel: StationViewModel,
     chatViewModel: ChatViewModel,
     diagnosisSyncViewModel: DiagnosisSyncViewModel,
+    cropFieldsViewModel: CropFieldsViewModel,
     onLogout: () -> Unit){
     val innerNavController = rememberNavController()
     val backStackEntry by innerNavController.currentBackStackEntryAsState()
@@ -116,11 +119,11 @@ fun MainScreen(
                         icon = {
                             Icon(
                                 imageVector = Icons.Default.Map,
-                                contentDescription = "Mapas"
+                                contentDescription = "Mosaicos"
                             )
                         },
                         label = {
-                            Text("Mapas")
+                            Text("Mosaicos")
                         },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = Color(0xFF1A793F),
@@ -211,6 +214,7 @@ fun MainScreen(
 
             composable("mosaics") {
                 MosaicsScreen(
+                    viewModel = cropFieldsViewModel,
                     onFlightClick = { flightId ->
                         innerNavController.navigate("map-viewer/$flightId")
                     }

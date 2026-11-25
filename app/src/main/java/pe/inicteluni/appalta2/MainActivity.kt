@@ -18,6 +18,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import pe.inicteluni.appalta2.data.AuthRepository
 import pe.inicteluni.appalta2.data.ChatRepository
+import pe.inicteluni.appalta2.data.CropFieldRepository
 import pe.inicteluni.appalta2.data.StationRepository
 import pe.inicteluni.appalta2.data.DiagnosisSyncRepository
 import pe.inicteluni.appalta2.data.UserRepository
@@ -32,6 +33,7 @@ import pe.inicteluni.appalta2.ui.screens.SplashScreen
 import pe.inicteluni.appalta2.ui.theme.Appalta2Theme
 import pe.inicteluni.appalta2.ui.viewmodels.AuthViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.ChatViewModel
+import pe.inicteluni.appalta2.ui.viewmodels.CropFieldsViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.SplashViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.StationViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.DiagnosisSyncViewModel
@@ -56,6 +58,7 @@ class MainActivity : ComponentActivity() {
         val userViewModel = viewModel { UserViewModel(UserRepository(dbManager, prefs)) }
         val stationViewModel = viewModel { StationViewModel(StationRepository(api)) }
         val chatViewModel = viewModel { ChatViewModel(ChatRepository(RetrofitClient.agriSenseApi, api, prefs)) }
+        val cropFieldsViewModel = viewModel { CropFieldsViewModel(CropFieldRepository(RetrofitClient.cropFieldsApi)) }
         val diagnosisSyncViewModel = viewModel { DiagnosisSyncViewModel(DiagnosisSyncRepository(dbManager, prefs, api)) }
 
         enableEdgeToEdge()
@@ -67,7 +70,8 @@ class MainActivity : ComponentActivity() {
                         userViewModel = userViewModel,
                         stationViewModel = stationViewModel,
                         chatViewModel = chatViewModel,
-                        diagnosisSyncViewModel = diagnosisSyncViewModel)
+                        diagnosisSyncViewModel = diagnosisSyncViewModel,
+                        cropFieldsViewModel = cropFieldsViewModel)
                 }
             }
         }
@@ -80,7 +84,8 @@ fun AppNavigation(authViewModel: AuthViewModel,
                   userViewModel: UserViewModel,
                   stationViewModel: StationViewModel,
                   chatViewModel: ChatViewModel,
-                  diagnosisSyncViewModel: DiagnosisSyncViewModel){
+                  diagnosisSyncViewModel: DiagnosisSyncViewModel,
+                  cropFieldsViewModel: CropFieldsViewModel){
     val navController = rememberNavController()
     NavHost(
         navController = navController,
@@ -131,6 +136,7 @@ fun AppNavigation(authViewModel: AuthViewModel,
                 stationViewModel,
                 chatViewModel,
                 diagnosisSyncViewModel,
+                cropFieldsViewModel,
                 onLogout = {
                     authViewModel.logout()
                     navController.navigate("login")
