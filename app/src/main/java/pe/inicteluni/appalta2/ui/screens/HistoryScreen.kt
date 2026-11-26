@@ -328,9 +328,9 @@ fun DiagnosticoItem(diagnostico: Diagnostico,
 
             Spacer(modifier = Modifier.height(5.dp))
 
-            SyncStatusLabel(
+            /*SyncStatusLabel(
                 status = diagnostico.sync_status
-            )
+            )*/
         }
 
         Checkbox(

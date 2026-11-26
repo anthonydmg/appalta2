@@ -51,13 +51,13 @@ android {
             buildConfigField(
                 "String",
                 "API_BASE_URL",
-                "\"https://proyectos-didt.inictel-uni.edu.pe/api/dev-palta/\""
+                "\"https://proyectos-didt.inictel-uni.edu.pe/api/palta/\""
             )
 
             buildConfigField(
                 "String",
                 "TITILER_BASE_URL",
-                "\"https://TU-DOMINIO-TITILER.ngrok-free.dev/\""
+                "\"https://proyectos-didt.inictel-uni.edu.pe/api/mosaicos/\""
             )
 
             applicationIdSuffix = ".dev"

@@ -80,7 +80,7 @@ class DatabaseManager(context: Context){
 
             db.rawQuery(
                 """
-            SELECT id_imagen
+            SELECT id_image
             FROM diagnoses
             WHERE id IN ($placeholders)
             """.trimIndent(),
