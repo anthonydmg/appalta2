@@ -32,14 +32,14 @@ android {
             buildConfigField(
                 "String",
                 "API_BASE_URL",
-                "\"http://10.154.137.84:8000/api/\""
+                "\"http://10.35.27.84:8000/api/\""
             )
 
 
             buildConfigField(
                 "String",
                 "TITILER_BASE_URL",
-                "\"http://10.154.137.84:8001/\""
+                "\"http://10.35.27.84.84:8001/\""
             )
 
             applicationIdSuffix = ".local"
@@ -57,7 +57,7 @@ android {
             buildConfigField(
                 "String",
                 "TITILER_BASE_URL",
-                "\"https://proyectos-didt.inictel-uni.edu.pe/api/mosaicos/\""
+                "\"https://proyectos-didt.inictel-uni.edu.pe/api/palta/titiler/\""
             )
 
             applicationIdSuffix = ".dev"

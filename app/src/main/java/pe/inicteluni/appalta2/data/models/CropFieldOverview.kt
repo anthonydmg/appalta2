@@ -17,8 +17,8 @@ data class CropFieldOverview(
 
 data class LatestFieldMapping(
     val id: Long,
-    @SerializedName("field_mapping_id")
-    val fieldMappingId: String,
+    @SerializedName("storage_id")
+    val storageId: String,
     @SerializedName("field_mapping_name")
     val fieldMappingName: String,
     @SerializedName("flight_date")

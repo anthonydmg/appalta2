@@ -10,18 +10,18 @@ import retrofit2.http.Path
 
 interface MapsApiService {
 
-    @GET("v1/maps/flights/{flightId}/rgb/tilejson")
+    @GET("v1/maps/{storageId}/rgb/tilejson")
     suspend fun getRgbTileJson(
-        @Path("flightId") flightId: String
+        @Path("storageId") storageId: String
     ): Response<TileJsonResponse>
 
-    @GET("v1/maps/flights/{flightId}/trees/ndvi")
+    @GET("v1/maps/{storageId}/trees/ndvi")
     suspend fun getTreesNdvi(
-        @Path("flightId") flightId: String
+        @Path("storageId") storageId: String
     ): Response<ResponseBody>
 
-    @GET("v1/maps/flights/{flightId}/trees/ndvi/summary")
+    @GET("v1/maps/{storageId}/trees/ndvi/summary")
     suspend fun getTreesNdviSummary(
-        @Path("flightId") flightId: String
+        @Path("storageId") storageId: String
     ): Response<NdviSummaryResponse>
 }

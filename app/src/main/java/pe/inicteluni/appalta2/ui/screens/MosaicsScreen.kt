@@ -166,7 +166,7 @@ fun MosaicsScreen(
                             cropField = cropField,
                             onClick = {
                                 cropField.latestFieldMapping?.let { mapping ->
-                                    onFlightClick(mapping.fieldMappingId)
+                                    onFlightClick(mapping.storageId)
                                 }
                             }
                         )

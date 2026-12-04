@@ -215,27 +215,27 @@ fun MainScreen(
             composable("mosaics") {
                 MosaicsScreen(
                     viewModel = cropFieldsViewModel,
-                    onFlightClick = { flightId ->
-                        innerNavController.navigate("map-viewer/$flightId")
+                    onFlightClick = { storageId ->
+                        innerNavController.navigate("map-viewer/$storageId")
                     }
                 )
             }
 
             // Visor geoespacial
             composable(
-                route = "map-viewer/{flightId}",
+                route = "map-viewer/{storageId}",
                 arguments = listOf(
-                    navArgument("flightId") {
+                    navArgument("storageId") {
                         type = NavType.StringType
                     }
                 )
             ) { backStackEntry ->
 
-                val flightId = backStackEntry.arguments
-                    ?.getString("flightId") ?: return@composable
+                val storageId = backStackEntry.arguments
+                    ?.getString("storageId") ?: return@composable
 
                 MapViewerScreen(
-                    flightId = flightId,
+                    storageId = storageId,
                     onBackClick = {
                         innerNavController.popBackStack()
                     }

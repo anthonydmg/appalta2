@@ -496,7 +496,7 @@ private fun applyNdviFilters(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MapViewerScreen(
-    flightId: String,
+    storageId: String,
     onBackClick: () -> Unit
 ) {
     val context = LocalContext.current
@@ -560,15 +560,15 @@ fun MapViewerScreen(
     }
 
     // Obtener el TileJSON desde FastAPI.
-    LaunchedEffect(flightId) {
+    LaunchedEffect(storageId) {
         tileJson = null
         cogAdded = false
 
         try {
-            Log.d(TAG, "Solicitando TileJSON para vuelo: $flightId")
+            Log.d(TAG, "Solicitando TileJSON para vuelo: $storageId")
 
             val response = withContext(Dispatchers.IO) {
-                RetrofitClient.mapsApi.getRgbTileJson(flightId)
+                RetrofitClient.mapsApi.getRgbTileJson(storageId)
             }
 
             if (!response.isSuccessful) {
@@ -585,16 +585,16 @@ fun MapViewerScreen(
         }
     }
 
-    LaunchedEffect(flightId) {
+    LaunchedEffect(storageId) {
 
         ndviSummary = null
         isLoadingNdviSummary = true
 
         try {
-            Log.d(TAG, "Solicitando resumen NDVI: $flightId")
+            Log.d(TAG, "Solicitando resumen NDVI: $storageId")
 
             val response = withContext(Dispatchers.IO) {
-                RetrofitClient.mapsApi.getTreesNdviSummary(flightId)
+                RetrofitClient.mapsApi.getTreesNdviSummary(storageId)
             }
 
             if (response.isSuccessful) {
@@ -746,12 +746,12 @@ fun MapViewerScreen(
 
             addTreesNdviLayer(
                 map = map,
-                flightId = flightId
+                storageId = storageId
             )
 
 //            addTreesNdviLayer(
 //                map = map,
-//                flightId = flightId
+//                storageId = storageId
 //            )
 
             treesLayerReady = true
@@ -1077,14 +1077,14 @@ private fun moveCameraToMosaic(
 
 private fun addTreesNdviLayer(
     map: MapLibreMap,
-    flightId: String
+    storageId: String
 ) {
     val style = map.style
         ?: throw IllegalStateException("Estilo no disponible")
 
     // Obtener la URL desde el flavor activo
     val geoJsonUrl =
-        "${BuildConfig.API_BASE_URL}v1/maps/flights/$flightId/trees/ndvi"
+        "${BuildConfig.API_BASE_URL}v1/maps/$storageId/trees/ndvi"
 
     // Fuente GeoJSON remota
     if (style.getSource("trees-ndvi-source") == null) {

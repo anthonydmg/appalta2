@@ -2,7 +2,7 @@ package pe.inicteluni.appalta2.data.models
 
 
 data class NdviSummaryResponse(
-    val flight_id: String,
+    val storage_id: String,
     val total_trees: Int,
     val valid_ndvi_count: Int,
     val excluded_trees: Int,
