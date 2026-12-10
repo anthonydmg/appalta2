@@ -19,3 +19,4 @@ local.properties
 # Claves de firma del release (nunca en git)
 *.jks
 *.keystore
+app/src/main/assets/leaf_mt_damage_classifier.tflite
