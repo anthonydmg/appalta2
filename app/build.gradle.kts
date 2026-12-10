@@ -32,14 +32,14 @@ android {
             buildConfigField(
                 "String",
                 "API_BASE_URL",
-                "\"http://10.35.27.84:8000/api/\""
+                "\"http://10.181.141.84:8000/api/\""
             )
 
 
             buildConfigField(
                 "String",
                 "TITILER_BASE_URL",
-                "\"http://10.35.27.84.84:8001/\""
+                "\"http://10.181.141.84:8001/\""
             )
 
             applicationIdSuffix = ".local"
@@ -57,7 +57,7 @@ android {
             buildConfigField(
                 "String",
                 "TITILER_BASE_URL",
-                "\"https://proyectos-didt.inictel-uni.edu.pe/api/palta/titiler/\""
+                "\"https://proyectos-didt.inictel-uni.edu.pe/api/tiles/\""
             )
 
             applicationIdSuffix = ".dev"
@@ -139,6 +139,8 @@ dependencies {
     implementation(libs.maplibre.android)
     implementation(libs.vico.compose)
     implementation(libs.bcrypt)
+    implementation(libs.androidx.exifinterface)
+    implementation(libs.play.services.location)
     testImplementation(libs.junit)
     // org.json real para tests JVM (en android.jar es un stub sin implementación)
     testImplementation("org.json:json:20240303")

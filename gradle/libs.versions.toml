@@ -17,6 +17,8 @@ coroutines = "1.8.1"
 maplibre = "12.3.0"
 vico = "3.2.3"
 bcrypt = "0.10.2"
+services-location="21.4.0"
+exifinterface = "1.4.2"
 
 [libraries]
 androidx-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
@@ -45,6 +47,8 @@ io-coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil" }
 litert = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
 vico-compose = { group = "com.patrykandpatrick.vico", name = "compose", version.ref = "vico" }
 bcrypt = { module = "at.favre.lib:bcrypt", version.ref = "bcrypt" }
+play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "services-location" }
+androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exifinterface" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

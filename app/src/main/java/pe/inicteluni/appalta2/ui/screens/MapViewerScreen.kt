@@ -982,10 +982,13 @@ private fun addCogRasterLayer(
     // modificar los caracteres {z}, {x}, {y}.
     val publicBase = titilerBaseUrl.trimEnd('/')
 
+    Log.d(TAG, "URL publicBase: $publicBase")
+
     val publicTileUrls = tileData.tiles.map { tileUrl ->
         tileUrl
             .replace("http://localhost:8001", publicBase)
             .replace("http://127.0.0.1:8001", publicBase)
+            .replace("http://titiler:8000", publicBase)
     }
 
     Log.d(TAG, "URL original: ${tileData.tiles}")
