@@ -416,7 +416,7 @@ class AppDatabase(context: Context):
         // Tabla Imagen
         db.execSQL(
             """
-                     CREATE TABLE IF NOT EXISTS images (
+                     CREATE TABLE IF NOT EXISTS images_metadata (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
                 
                         -- Identificador global de la imagen
@@ -432,7 +432,15 @@ class AppDatabase(context: Context):
                         -- Ubicación opcional
                         latitude REAL,
                         longitude REAL,
-                
+                        location_accuracy REAL,
+                        location_source TEXT
+                            CHECK (
+                                location_source IN (
+                                    'device_gps',
+                                    'image_exif'
+                                )
+                            ),
+                                        
                         -- Estado de sincronización de imagen optimizada
                         optimized_sync_status TEXT NOT NULL DEFAULT 'PENDING'
                             CHECK (optimized_sync_status IN ('PENDING', 'UPLOADED', 'ERROR')),
@@ -496,7 +504,7 @@ class AppDatabase(context: Context):
                             REFERENCES users(id),
                 
                         FOREIGN KEY (id_image)
-                            REFERENCES images(id)
+                            REFERENCES images_metadata(id)
                             ON DELETE CASCADE
                     )
                 """.trimIndent()
@@ -533,6 +541,7 @@ class AppDatabase(context: Context):
         db.execSQL("DROP TABLE IF EXISTS leaf_conditions")
         db.execSQL("DROP TABLE IF EXISTS imagen")
         db.execSQL("DROP TABLE IF EXISTS images")
+        db.execSQL("DROP TABLE IF EXISTS images_metadata")
         db.execSQL("DROP TABLE IF EXISTS users")
 
         onCreate(db)
@@ -546,7 +555,7 @@ class AppDatabase(context: Context):
 
     companion object {
         const val DATABASE_NAME = "app_database.db"
-        const val DATABASE_VERSION = 45
+        const val DATABASE_VERSION = 46
 
     }
 }

@@ -4,6 +4,8 @@ package pe.inicteluni.appalta2.data.models
 import com.google.gson.annotations.SerializedName
 
 
+
+
 data class LocalDiagnosisSync(
     val diagnosisId: Long,
     val diagnosisUuid: String,

@@ -27,30 +27,51 @@ class DatabaseManager(context: Context){
         capturedAt: Long,
         clientUuid: String = UUID.randomUUID().toString(),
         latitude: Double? = null,
-        longitude: Double? = null
+        longitude: Double? = null,
+        locationAccuracy: Float? = null,
+        locationSource: String? = null
     ): Long {
 
         val db = dbHelper.writableDatabase
 
         return try {
             val values = ContentValues().apply {
+
+                // Ruta y fecha de iamgen
                 put("file_path", filePath)
                 put("optimized_file_path", optimizedFilePath)
                 put("captured_at", capturedAt)
+
+                // Id local asociado a la imagen
                 put("client_uuid", clientUuid)
 
+                // Coordenadas
                 if (latitude != null) put("latitude", latitude)
                 else putNull("latitude")
 
                 if (longitude != null) put("longitude", longitude)
                 else putNull("longitude")
 
+                // Información de precisión y origen
+                if (locationAccuracy != null) {
+                    put("location_accuracy", locationAccuracy.toDouble())
+                } else {
+                    putNull("location_accuracy")
+                }
+
+                if (locationSource != null) {
+                    put("location_source", locationSource)
+                } else {
+                    putNull("location_source")
+                }
+
+                // Informacion de sincronizacion de imagen
                 put("optimized_sync_status", "PENDING")
                 put("original_sync_status", "PENDING")
                 putNull("server_image_id")
             }
 
-            val result = db.insertOrThrow("images", null, values)
+            val result = db.insertOrThrow("images_metadata", null, values)
 
             Log.d("DB_IMAGE", "Imagen insertada. ID: $result")
 
@@ -107,7 +128,7 @@ class DatabaseManager(context: Context){
                     imageIds.joinToString(",") { "?" }
 
                 db.delete(
-                    "images",
+                    "images_metadata",
                     "id IN ($imagePlaceholders)",
                     imageIds.map { it.toString() }.toTypedArray()
                 )
@@ -226,7 +247,7 @@ class DatabaseManager(context: Context){
             ON d.id = det.id_diagnosis
         INNER JOIN leaf_conditions c 
             ON det.id_condition = c.id
-        INNER JOIN images i 
+        INNER JOIN images_metadata i 
             ON d.id_image = i.id
         WHERE d.id_user = ?
         ORDER BY d.created_date DESC, det.probability  DESC
@@ -554,7 +575,7 @@ class DatabaseManager(context: Context){
 
         FROM diagnoses d
 
-        INNER JOIN images i
+        INNER JOIN images_metadata i
             ON d.id_image = i.id
 
         WHERE d.id_user = ?
@@ -712,7 +733,7 @@ class DatabaseManager(context: Context){
         }
 
         dbHelper.writableDatabase.update(
-            "images",
+            "images_metadata",
             values,
             "client_uuid = ?",
             arrayOf(imageUuid)
@@ -751,7 +772,7 @@ class DatabaseManager(context: Context){
         val db = dbHelper.readableDatabase
 
         db.rawQuery(
-            "SELECT optimized_sync_status FROM images WHERE client_uuid = ?",
+            "SELECT optimized_sync_status FROM images_metadata WHERE client_uuid = ?",
             arrayOf(uuid)
         ).use { cursor ->
             return if (cursor.moveToFirst()) cursor.getString(0) else null

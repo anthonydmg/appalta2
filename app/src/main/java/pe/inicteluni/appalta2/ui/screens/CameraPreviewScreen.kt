@@ -68,19 +68,33 @@ import pe.inicteluni.appalta2.R
 import pe.inicteluni.appalta2.data.db.DatabaseManager
 import pe.inicteluni.appalta2.data.models.DiagnoseClass
 import pe.inicteluni.appalta2.ui.theme.GreenPrimary
+import pe.inicteluni.appalta2.data.location.ImageLocation
+import pe.inicteluni.appalta2.data.location.ImageLocationManager
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.content.ContentResolver
 import android.content.Context
+import android.content.pm.PackageManager
 import androidx.activity.result.PickVisualMediaRequest
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.withTimeoutOrNull
 import pe.inicteluni.appalta2.ml.LeafMTDamageClassifier
 import pe.inicteluni.appalta2.ui.components.ScanningOverlay
 import pe.inicteluni.appalta2.ui.viewmodels.UserViewModel
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
+
 
 @Composable
 fun CameraPreviewScreen(
@@ -104,27 +118,48 @@ fun CameraPreviewScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val imageCapture = remember { ImageCapture.Builder().build() }
 
+    var showLocationDialog by remember {
+        mutableStateOf(false)
+    }
+
+    var pendingLocation by remember {
+        mutableStateOf<ImageLocation?>(null)
+    }
+
     // Estado para el efecto de flash a tomar foto
     var flashVisible by remember { mutableStateOf(false) }
     var isProcessing by remember { mutableStateOf(value = false) }
     var capturedBitmap by remember { mutableStateOf<Bitmap?>(null)}
-
+    var isCapturing by remember {
+        mutableStateOf(false)
+    }
     // Máscara de segmentación (el "brillo" verde sobre la hoja)
     var segmentationMask by remember { mutableStateOf<Bitmap?>(null) }
 
     val scope = rememberCoroutineScope()
+    // Location Manager
+    val imageLocationManager = remember {
+        ImageLocationManager(context)
+    }
+
+    var isRefiningLocation by remember { mutableStateOf(false) }
+    var currentAccuracyMeters by remember { mutableStateOf<Float?>(null) }
 
     // Permisos segun la version de Andriod
     val requiredPermissions = remember {
         if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU){
             arrayOf(
                 Manifest.permission.CAMERA,
-                Manifest.permission.READ_MEDIA_IMAGES
+                Manifest.permission.READ_MEDIA_IMAGES,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
             )
         } else {
             arrayOf(
                 Manifest.permission.CAMERA,
-                Manifest.permission.WRITE_EXTERNAL_STORAGE
+                Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
             )
         }
     }
@@ -139,23 +174,50 @@ fun CameraPreviewScreen(
         if (permissions.all { it.value}){
             Log.d("Permision", "Permisos concedidos")
         }else{
+
+            val cameraGranted =
+                permissions[Manifest.permission.CAMERA] == true
+
+            val fineLocationGranted =
+                permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true
+
+            val coarseLocationGranted =
+                permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+
             Log.d("Permision", "Permisos Denegados")
             Toast.makeText(context, "Se requieren permisos de camara para accader a esta funcion", Toast.LENGTH_SHORT).show()
             val permanentlyDenied = permissions.any{(perm, granted) ->
                 !granted && !ActivityCompat.shouldShowRequestPermissionRationale(context, perm)
             }
 
-            if(permanentlyDenied){
-                Toast.makeText(
-                    context,
-                    "Debes habilitar los permisos desde Ajustes",
-                    Toast.LENGTH_SHORT
-                ).show()
+            val message = when {
+                permanentlyDenied ->
+                    "Debes habilitar los permisos desde Ajustes."
+
+                !cameraGranted ->
+                    "Necesitas conceder el permiso de cámara."
+
+                !fineLocationGranted ->
+                    "Necesitas conceder el permiso de ubicación."
+
+                !coarseLocationGranted ->
+                    "Necesitas conceder el permiso de ubicación."
+
+                else ->
+                    "Necesitas conceder el permiso de lectura."
             }
 
-            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-            intent.data = Uri.fromParts("package", context.packageName, null)
-            context.startActivity(intent)
+            Toast.makeText(
+                context,
+                message,
+                Toast.LENGTH_LONG
+            ).show()
+
+            if(permanentlyDenied){
+                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                intent.data = Uri.fromParts("package", context.packageName, null)
+                context.startActivity(intent)
+            }
         }
 
     }
@@ -256,7 +318,11 @@ fun CameraPreviewScreen(
         }
     }
 
-    fun processAndAnalyzeImage(bitmap: Bitmap, uri: Uri) {
+    fun processAndAnalyzeImage(
+        bitmap: Bitmap,
+        uri: Uri,
+        capturedLocation: ImageLocation? = null
+    ) {
         // 1. Configurar UI inicial
         capturedBitmap = bitmap
         segmentationMask = null
@@ -287,6 +353,23 @@ fun CameraPreviewScreen(
                     return@launch
                 }
 
+                // 5. OBTENER UBICACIÓN DE LA IMAGEN
+                // Prioridad:
+                // 1. GPS obtenido durante la captura.
+                // 2. Coordenadas EXIF de la fotografía.
+
+                val imageLocation = capturedLocation
+                    ?: withContext(Dispatchers.IO) {
+                        imageLocationManager.getExifLocation(uri)
+                    }
+
+                Log.d(
+                    "ImageLocation",
+                    "Latitud: ${imageLocation?.latitude}, " +
+                            "Longitud: ${imageLocation?.longitude}, " +
+                            "Origen: ${imageLocation?.source}"
+                )
+
                 // 5. GUARDAR EN BD (la imagen se copia al almacenamiento interno de la app)
                 val current_date = System.currentTimeMillis()
 
@@ -308,7 +391,11 @@ fun CameraPreviewScreen(
                 val idImage = dbManager.insertImage(
                     filePath = originalPath,
                     optimizedFilePath = optimizedPath,
-                    capturedAt = current_date
+                    capturedAt = current_date,
+                    latitude = imageLocation?.latitude,
+                    longitude = imageLocation?.longitude,
+                    locationAccuracy = imageLocation?.accuracy,
+                    locationSource = imageLocation?.source
                 )
 
                 if (idImage == -1L) {
@@ -364,48 +451,184 @@ fun CameraPreviewScreen(
         }
     }
 
-    fun takePhoto(){
-        val contentValues = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, "IMG_${System.currentTimeMillis()}.jpg")
-            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.Images.Media.RELATIVE_PATH,
-                    Environment.DIRECTORY_PICTURES)
-            }
-        }
+    fun capturePhoto(currentLocation: ImageLocation?) {
+        if (isCapturing || isProcessing) return
 
-        val resolver = context.contentResolver
+        scope.launch {
+            isCapturing = true
 
-        val  uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
-            ?: throw IllegalStateException("No se pudo crear el archivo en MediaStore")
+            try {
+                // 1. Preparar archivo
+                val contentValues = ContentValues().apply {
+                    put(
+                        MediaStore.Images.Media.DISPLAY_NAME,
+                        "IMG_${System.currentTimeMillis()}.jpg"
+                    )
+                    put(
+                        MediaStore.Images.Media.MIME_TYPE,
+                        "image/jpeg"
+                    )
 
-        val outputStream = resolver.openOutputStream(uri)
-            ?: throw IllegalStateException("No se pudo abrir el stream de salida")
-
-        val outputOptions = ImageCapture.OutputFileOptions.Builder(outputStream).build()
-
-        imageCapture.takePicture(
-            outputOptions,
-            ContextCompat.getMainExecutor(context),
-            object: ImageCapture.OnImageSavedCallback {
-                override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
-                    outputStream.close()
-                    Toast.makeText(context, "Foto guardada!", Toast.LENGTH_SHORT).show()
-                    try {
-                        processAndAnalyzeImage(decodeBitmap(resolver, uri), uri)
-                    } catch (e: Exception) {
-                        Toast.makeText(context, "Error al procesar imagen: ${e.message}", Toast.LENGTH_SHORT).show()
-                        isProcessing = false
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        put(
+                            MediaStore.Images.Media.RELATIVE_PATH,
+                            Environment.DIRECTORY_PICTURES
+                        )
                     }
                 }
 
-                override fun onError(exception: ImageCaptureException) {
-                    outputStream.close()
-                    Toast.makeText(context, "Error al guardar: ${exception.message}", Toast.LENGTH_SHORT).show()
-                }
-            }
-        )
+                val resolver = context.contentResolver
 
+                val uri = resolver.insert(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    contentValues
+                ) ?: throw Exception("No se pudo crear el archivo")
+
+                // 2. Metadatos GPS: solo si tenemos ubicación
+                val metadata = ImageCapture.Metadata().apply {
+                    location = currentLocation?.let {
+                        imageLocationManager.toAndroidLocation(it)
+                    }
+                }
+
+                val outputStream = resolver.openOutputStream(uri)
+                    ?: throw Exception("No se pudo abrir el archivo")
+
+                val outputOptions =
+                    ImageCapture.OutputFileOptions.Builder(outputStream)
+                        .setMetadata(metadata)
+                        .build()
+
+                // 3. Capturar fotografía
+                imageCapture.takePicture(
+                    outputOptions,
+                    ContextCompat.getMainExecutor(context),
+                    object : ImageCapture.OnImageSavedCallback {
+
+                        override fun onImageSaved(
+                            outputFileResults: ImageCapture.OutputFileResults
+                        ) {
+                            outputStream.close()
+                            isCapturing = false
+
+                            Toast.makeText(
+                                context,
+                                if (currentLocation != null) {
+                                    "Foto guardada con ubicación GPS"
+                                } else {
+                                    "Foto guardada sin ubicación GPS"
+                                },
+                                Toast.LENGTH_SHORT
+                            ).show()
+
+                            scope.launch {
+                                try {
+                                    val bitmap = withContext(Dispatchers.IO) {
+                                        decodeBitmap(resolver, uri)
+                                    }
+
+                                    processAndAnalyzeImage(
+                                        bitmap = bitmap,
+                                        uri = uri,
+                                        capturedLocation = currentLocation
+                                    )
+
+                                } catch (e: Exception) {
+                                    resolver.delete(uri, null, null)
+                                    Log.e("Camera", "Error procesando imagen", e)
+
+                                    Toast.makeText(
+                                        context,
+                                        "Error: ${e.message}",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        }
+
+                        override fun onError(exception: ImageCaptureException) {
+                            outputStream.close()
+                            isCapturing = false
+
+                            Log.e("Camera", "Error capturando imagen", exception)
+
+                            Toast.makeText(
+                                context,
+                                "Error al guardar: ${exception.message}",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                )
+
+            } catch (e: Exception) {
+                isCapturing = false
+
+                Log.e("Camera", "Error en captura", e)
+
+                Toast.makeText(
+                    context,
+                    "Error: ${e.message}",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    fun takePhoto() {
+        if (isCapturing || isProcessing || isRefiningLocation) return
+
+        // La cámara sí es obligatoria
+        val cameraGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (!cameraGranted) {
+            permissionLauncher.launch(
+                arrayOf(Manifest.permission.CAMERA)
+            )
+            return
+        }
+
+        scope.launch {
+            isRefiningLocation = true
+            currentAccuracyMeters = null
+
+            try {
+                // Intentar conseguir una ubicación precisa durante 10 segundos
+                val currentLocation = imageLocationManager.getDeviceLocation(
+                    targetAccuracy = 10f,
+                    timeoutMillis = 10000L,
+                    onAccuracyUpdate = { accuracy ->
+                        currentAccuracyMeters = accuracy
+                    }
+                )
+
+                isRefiningLocation = false
+
+                pendingLocation = currentLocation
+                currentAccuracyMeters = currentLocation?.accuracy
+
+                if (currentLocation?.accuracy != null &&
+                    currentLocation.accuracy <= 10f
+                ) {
+                    capturePhoto(currentLocation)
+                } else {
+                    // Si no alcanza el objetivo, preguntar al usuario
+                    showLocationDialog = true
+                }
+
+            } catch (e: Exception) {
+                isRefiningLocation = false
+
+                Log.e("GPS", "Error obteniendo ubicación", e)
+
+                pendingLocation = null
+                currentAccuracyMeters = null
+                showLocationDialog = true
+            }
+        }
     }
 
     val galleryLauncher = rememberLauncherForActivityResult(
@@ -472,6 +695,127 @@ fun CameraPreviewScreen(
                         .matchParentSize()
 
                 )
+
+                if (isRefiningLocation) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.55f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            tonalElevation = 6.dp,
+                            color = MaterialTheme.colorScheme.surface
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                CircularProgressIndicator()
+                                Text(
+                                    text = "Mejorando precisión de ubicación...",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    text = currentAccuracyMeters?.let {
+                                        "Precisión actual: ${it.toInt()} m (objetivo ≤ 10 m)"
+                                    } ?: "Buscando señal GPS...",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+
+
+                if (showLocationDialog) {
+                    val accuracy = pendingLocation?.accuracy
+
+                    AlertDialog(
+                        onDismissRequest = {
+                            // No cerrar accidentalmente: debe elegir una acción.
+                        },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.LocationOn,
+                                contentDescription = null
+                            )
+                        },
+                        title = {
+                            Text("Precisión de ubicación")
+                        },
+                        text = {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (accuracy != null) {
+                                    Text(
+                                        "No se consiguió la precisión objetivo de 10 metros."
+                                    )
+
+                                    Text(
+                                        "Precisión disponible: ${accuracy.toInt()} metros."
+                                    )
+
+                                    Text(
+                                        when {
+                                            accuracy <= 30f ->
+                                                "La ubicación es aceptable para una referencia general, sin embargo, es recomendable reintentar."
+
+                                            accuracy <= 100f ->
+                                                "La ubicación es aproximada. Puede ser insuficiente para referenciar una zona espefifica."
+
+                                            else ->
+                                                "La ubicación tiene una precisión muy baja."
+                                        },
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else {
+                                    Text(
+                                        "No se pudo obtener una ubicación GPS. Puedes volver a intentarlo o guardar la fotografía sin coordenadas."
+                                    )
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    val locationToSave = pendingLocation
+
+                                    showLocationDialog = false
+                                    pendingLocation = null
+
+                                    capturePhoto(locationToSave)
+                                }
+                            ) {
+                                Text(
+                                    if (pendingLocation != null) {
+                                        "Continuar"
+                                    } else {
+                                        "Sin ubicación"
+                                    }
+                                )
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(
+                                onClick = {
+                                    showLocationDialog = false
+                                    pendingLocation = null
+                                    currentAccuracyMeters = null
+
+                                    // Iniciar nuevamente la búsqueda GPS
+                                    takePhoto()
+                                }
+                            ) {
+                                Text("Reintentar")
+                            }
+                        }
+                    )
+                }
                 // CAPA 2: La Imagen Congelada
 
                 if (isProcessing && capturedBitmap != null) {
@@ -529,7 +873,10 @@ fun CameraPreviewScreen(
                         Modifier
                             .padding(16.dp)
                             .size(60.dp),
-                    enabled = !isProcessing // Bloquear si procesa
+                    enabled =!isProcessing &&
+                            !isCapturing &&
+                            !isRefiningLocation &&
+                            !showLocationDialog // Bloquear si procesa
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_gallery),
@@ -565,7 +912,10 @@ fun CameraPreviewScreen(
                         ),
                         modifier = Modifier
                             .size(70.dp),
-                        enabled = !isProcessing
+                        enabled = !isProcessing &&
+                                !isCapturing &&
+                                !isRefiningLocation &&
+                                !showLocationDialog
                     ) { }
 
                 }
