@@ -450,7 +450,10 @@ class AppDatabase(context: Context):
                             CHECK (original_sync_status IN ('PENDING', 'UPLOADED', 'ERROR')),
                 
                         -- Identificador de imagen en PostgreSQL
-                        server_image_id INTEGER
+                        server_image_id INTEGER,
+                        
+                        image_type TEXT NOT NULL DEFAULT 'LEAF'
+                            CHECK (image_type IN ('LEAF', 'TREE_REFERENCE'))
                     )
                 """.trimIndent()
         )
@@ -491,7 +494,7 @@ class AppDatabase(context: Context):
                         -- Relaciones
                         id_image INTEGER NOT NULL,
                         id_user INTEGER NOT NULL,
-                
+                        id_tree INTEGER,
                         -- Estado de sincronización
                         sync_status TEXT DEFAULT 'LOCAL'
                             CHECK (sync_status IN ('LOCAL', "DATA_SYNCED", 'SYNCED', 'ERROR')),
@@ -524,26 +527,112 @@ class AppDatabase(context: Context):
         """.trimIndent()
         )
 
+        db.execSQL(
+            """
+        CREATE TABLE IF NOT EXISTS app_settings (
+            setting_key  TEXT PRIMARY KEY,
+            setting_value TEXT NOT NULL
+        )
+        """.trimIndent()
+        )
+
+
+        // ==========================================
+// TABLA DE ÁRBOLES
+// ==========================================
+        db.execSQL(
+            """
+    CREATE TABLE IF NOT EXISTS trees (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+        client_uuid TEXT NOT NULL UNIQUE,
+        code TEXT NOT NULL,
+
+        crop_field_id INTEGER NOT NULL,
+        local_number INTEGER NOT NULL,
+        server_id INTEGER,
+        description TEXT,
+
+        latitude REAL,
+        longitude REAL,
+        location_accuracy REAL,
+
+        reference_image_id INTEGER,
+        created_by_user_id INTEGER NOT NULL,
+
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+
+        sync_status TEXT NOT NULL DEFAULT 'LOCAL'
+            CHECK (
+                sync_status IN (
+                    'LOCAL',
+                    'DATA_SYNCED',
+                    'SYNCED',
+                    'ERROR'
+                )
+            ),
+
+        FOREIGN KEY (reference_image_id)
+            REFERENCES images_metadata(id)
+            ON DELETE SET NULL,
+
+        FOREIGN KEY (created_by_user_id)
+            REFERENCES users(id)
+    )
+    """.trimIndent()
+        )
+
+        db.execSQL(
+            """
+    CREATE TABLE IF NOT EXISTS crop_fields (
+        id INTEGER PRIMARY KEY,
+
+        field_code TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL,
+
+        department TEXT NOT NULL,
+        province TEXT NOT NULL,
+        district TEXT NOT NULL,
+
+        crop_common_name TEXT NOT NULL DEFAULT 'Palto',
+        crop_scientific_name TEXT NOT NULL DEFAULT 'Persea americana',
+        crop_variety TEXT NOT NULL DEFAULT 'Hass',
+
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+
+        synced_at INTEGER NOT NULL
+    )
+    """.trimIndent()
+        )
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-
-        // 1. Eliminar tablas dependientes del esquema nuevo
+    override fun onUpgrade(
+        db: SQLiteDatabase,
+        oldVersion: Int,
+        newVersion: Int
+    ) {
+        // Eliminar primero las tablas dependientes
         db.execSQL("DROP TABLE IF EXISTS detected_leaf_conditions")
         db.execSQL("DROP TABLE IF EXISTS general_recomendations")
+
+        // Eliminar tablas principales
         db.execSQL("DROP TABLE IF EXISTS diagnoses")
-
-        // 2. Eliminar tablas dependientes del esquema anterior
-        db.execSQL("DROP TABLE IF EXISTS sintoma_detectado")
-        db.execSQL("DROP TABLE IF EXISTS diagnostico")
-
-        // 3. Eliminar tablas principales anteriores y nuevas
+        db.execSQL("DROP TABLE IF EXISTS trees")
+        db.execSQL("DROP TABLE IF EXISTS crop_fields")
         db.execSQL("DROP TABLE IF EXISTS leaf_conditions")
-        db.execSQL("DROP TABLE IF EXISTS imagen")
-        db.execSQL("DROP TABLE IF EXISTS images")
         db.execSQL("DROP TABLE IF EXISTS images_metadata")
         db.execSQL("DROP TABLE IF EXISTS users")
+        db.execSQL("DROP TABLE IF EXISTS app_settings")
 
+        // Tablas antiguas
+        db.execSQL("DROP TABLE IF EXISTS sintoma_detectado")
+        db.execSQL("DROP TABLE IF EXISTS diagnostico")
+        db.execSQL("DROP TABLE IF EXISTS imagen")
+        db.execSQL("DROP TABLE IF EXISTS images")
+
+        // Crear nuevamente toda la estructura
         onCreate(db)
     }
 
@@ -555,7 +644,7 @@ class AppDatabase(context: Context):
 
     companion object {
         const val DATABASE_NAME = "app_database.db"
-        const val DATABASE_VERSION = 46
+        const val DATABASE_VERSION = 50
 
     }
 }

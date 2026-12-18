@@ -145,7 +145,7 @@ class ImageLocationManager(context: Context) {
                     latitude = it.latitude,
                     longitude = it.longitude,
                     accuracy = it.accuracy,
-                    source = "camera_gps",
+                    source = "device_gps",
                     capturedAt = it.time
                 )
             } ?: run {

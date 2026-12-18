@@ -1,5 +1,6 @@
 package pe.inicteluni.appalta2.data
 
+import android.util.Log
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +24,12 @@ sealed class ChatStreamEvent {
     data class Delta(val text: String) : ChatStreamEvent()
     object Reset : ChatStreamEvent()                    // descartar el texto recibido hasta ahora
     // quickReplies: respuestas sugeridas como botones (p. ej. "Aire (ambiente)", "Suelo", "Ambas")
-    data class Done(val answer: String, val quickReplies: List<String> = emptyList()) : ChatStreamEvent()
+    data class Done(
+        val answer: String,
+        val quickReplies: List<String> = emptyList(),
+        val actionRequired: String? = null,
+        val actionId: String? = null
+    ) : ChatStreamEvent()
     data class Error(val message: String) : ChatStreamEvent()
 }
 
@@ -34,12 +40,19 @@ class ChatRepository(
 ) {
     private val gson = Gson()
 
-    fun ask(stationCode: String, question: String, sessionId: String): Flow<ChatStreamEvent> = flow {
+    fun ask(question: String, sessionId: String, stationCode: String? = null): Flow<ChatStreamEvent> = flow {
         val request = ChatRequest(question = question, session_id = sessionId)
-
-        var response = send(stationCode, request)
-        if (response?.code() == 401 && refreshToken()) {
-            response = send(stationCode, request)
+        var response: Response<ResponseBody>? = null
+        if (stationCode!= null) {
+            response = send( request, stationCode)
+            if (response?.code() == 401 && refreshToken()) {
+                response = send(request, stationCode)
+            }
+        }else {
+             response = send(request)
+            if (response?.code() == 401 && refreshToken()) {
+                response = send(request)
+            }
         }
 
         when {
@@ -63,6 +76,66 @@ class ChatRepository(
         }
         .flowOn(Dispatchers.IO)
 
+    fun confirmSync(
+        sessionId: String,
+        actionId: String,
+        syncStatus: String,
+        syncedRecords: Int
+    ): Flow<ChatStreamEvent> = flow {
+
+        val request = ChatRequest(
+            question = "",
+            session_id = sessionId,
+            action_id = actionId,
+            sync_status = syncStatus,
+            synced_records = syncedRecords
+        )
+
+
+        // 1. Mostrar el JSON que se enviará
+        Log.d("GeneralChatViewModel", """
+        ========== REQUEST ==========
+        question: ${request.question}
+        session_id: ${request.session_id}
+        action_id: ${request.action_id}
+        sync_status: ${request.sync_status}
+        synced_records: ${request.synced_records}
+        ============================
+    """.trimIndent())
+
+        var response = send(request)
+
+        if (response?.code() == 401 && refreshToken()) {
+            response = send(request)
+        }
+
+        if (response != null) {
+            Log.d("GeneralChatViewModel", """
+            ========== RESPONSE ==========
+            HTTP CODE: ${response.code()}
+            SUCCESSFUL: ${response.isSuccessful}
+            ERROR BODY: ${response.errorBody()?.string()}
+            =============================
+        """.trimIndent())
+        } else {
+            Log.e("GeneralChatViewModel", "Response es null")
+        }
+
+
+        when {
+            response == null || response.code() == 401 ->
+                emit(ChatStreamEvent.Error("Tu sesión expiró."))
+
+            !response.isSuccessful || response.body() == null ->
+                emit(ChatStreamEvent.Error(errorMessage(response)))
+
+            else ->
+                readEvents(response.body()!!)
+        }
+    }.catch { e ->
+        emit(ChatStreamEvent.Error("Error continuando la consulta después de sincronizar."))
+    }.flowOn(Dispatchers.IO)
+
     // Lista de consultas rápidas de la estación (panel ⚡ del chat)
     suspend fun commands(stationCode: String): Result<QuickCommandsResponse> = try {
         var response = prefs.getAccessToken()?.let { aiApi.commands("Bearer $it", stationCode) }
@@ -76,9 +149,12 @@ class ChatRepository(
         Result.failure(e)
     }
 
-    private suspend fun send(stationCode: String, request: ChatRequest): Response<ResponseBody>? {
+    private suspend fun send(request: ChatRequest, stationCode: String? = null,): Response<ResponseBody>? {
         val token = prefs.getAccessToken() ?: return null
-        return aiApi.chatStream("Bearer $token", stationCode, request)
+        if (stationCode != null)
+            return aiApi.chatStream("Bearer $token", stationCode, request)
+        else
+            return aiApi.chatbotStream("Bearer $token", request)
     }
 
     private suspend fun refreshToken(): Boolean {
@@ -106,6 +182,11 @@ class ChatRepository(
                     line.startsWith("event:") -> event = line.removePrefix("event:").trim()
                     line.startsWith("data:") -> data.append(line.removePrefix("data:").trim())
                     line.isEmpty() && event.isNotEmpty() -> {
+                        Log.d(
+                            "GeneralChatViewModel",
+                            "EVENT: $event | DATA: ${data}"
+                        )
+
                         toEvent(event, data.toString())?.let { emit(it) }
                         event = ""
                         data.setLength(0)
@@ -124,9 +205,13 @@ class ChatRepository(
             "delta" -> ChatStreamEvent.Delta(text("text"))
             "reset" -> ChatStreamEvent.Reset
             "done" -> ChatStreamEvent.Done(
-                text("answer"),
-                json.getAsJsonArray("quick_replies")?.mapNotNull { it.takeIf { e -> e.isJsonPrimitive }?.asString }
-                    ?: emptyList()
+                answer = text("answer"),
+                quickReplies = json.getAsJsonArray("quick_replies")
+                    ?.mapNotNull {
+                        it.takeIf { value -> value.isJsonPrimitive }?.asString
+                    } ?: emptyList(),
+                actionRequired = text("action_required").ifBlank { null },
+                actionId = text("action_id").ifBlank { null }
             )
             "error" -> ChatStreamEvent.Error(text("message").ifBlank { "El asistente no pudo responder." })
             else -> null

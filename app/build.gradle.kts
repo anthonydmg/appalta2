@@ -32,14 +32,14 @@ android {
             buildConfigField(
                 "String",
                 "API_BASE_URL",
-                "\"http://10.181.141.84:8000/api/\""
+                "\"http://10.76.45.84:8000/api/\""
             )
 
 
             buildConfigField(
                 "String",
                 "TITILER_BASE_URL",
-                "\"http://10.181.141.84:8001/\""
+                "\"http://10.76.45.84:8001/\""
             )
 
             applicationIdSuffix = ".local"

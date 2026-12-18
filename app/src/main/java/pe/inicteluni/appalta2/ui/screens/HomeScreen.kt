@@ -20,6 +20,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Eco
+import androidx.compose.material.icons.filled.Park
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -58,15 +62,31 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.vector.ImageVector
+import pe.inicteluni.appalta2.ui.viewmodels.CropFieldsViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.UserViewModel
-
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.ChevronRight
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import pe.inicteluni.appalta2.data.db.RecentMonitoringLocal
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 @Composable
 fun HomeScreen(navController : NavController,
                userViewModel: UserViewModel,
+               cropFieldsViewModel: CropFieldsViewModel,
                onLogout: () -> Unit){
     val context = LocalContext.current
     val dbManager = remember { DatabaseManager(context) }
     var diagnoses = remember { mutableStateListOf<Diagnostico>() }
+    var recentMonitoring by remember {
+        mutableStateOf<List<RecentMonitoringLocal>>(emptyList())
+    }
     var expanded  by remember { mutableStateOf(false) }
 
     val user by userViewModel.user.collectAsState()
@@ -77,9 +97,39 @@ fun HomeScreen(navController : NavController,
 
     val user_id = user?.id?: -1
 
+//    LaunchedEffect(Unit) {
+//        diagnoses.clear()
+//        diagnoses.addAll(dbManager.getDiagnosesByUser(user_id).distinctBy { it.id })
+//    }
+
     LaunchedEffect(Unit) {
-        diagnoses.clear()
-        diagnoses.addAll(dbManager.getDiagnosesByUser(user_id).distinctBy { it.id })
+        cropFieldsViewModel.loadCropFields()
+    }
+
+    LaunchedEffect(user_id) {
+
+        if (user_id > 0) {
+
+            val result = withContext(Dispatchers.IO) {
+
+                val diagnosesResult =
+                    dbManager.getDiagnosesByUser(user_id)
+                        .distinctBy { it.id }
+
+                val monitoringResult =
+                    dbManager.getRecentMonitoringByUser(
+                        userId = user_id,
+                        limit = 3
+                    )
+
+                diagnosesResult to monitoringResult
+            }
+
+            diagnoses.clear()
+            diagnoses.addAll(result.first)
+
+            recentMonitoring = result.second
+        }
     }
 
     fun goToPreviewDiagnose(diagnose: Diagnostico){
@@ -96,7 +146,8 @@ fun HomeScreen(navController : NavController,
             modifier = Modifier
                 .fillMaxSize()
                 //.padding(padding)
-                .padding(16.dp),
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.Top
         ){
             // Header
@@ -293,6 +344,26 @@ fun HomeScreen(navController : NavController,
                 )
             }
 
+            // Monitoreo Reciente
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            RecentMonitoringSection(
+                items = recentMonitoring,
+
+                onSeeAll = {
+                    navController.navigate("all-monitorings")
+                },
+
+                onItemClick = { item ->
+                    val parcelNameEncoded = Uri.encode(item.parcelName)
+
+                    navController.navigate(
+                        "monitoring-detail/${item.cropFieldId}/${item.dateKey}/$parcelNameEncoded"
+                    )
+                }
+            )
+
             // Diagnosticos Recientes
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -380,3 +451,219 @@ fun HomeScreen(navController : NavController,
     //}
 }
 
+@Composable
+fun RecentMonitoringSection(
+    items: List<RecentMonitoringLocal>,
+    onSeeAll: () -> Unit,
+    onItemClick: (RecentMonitoringLocal) -> Unit
+) {
+    Column {
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = Color.White
+            ),
+            shape = RoundedCornerShape(18.dp),
+            elevation = CardDefaults.cardElevation(
+                defaultElevation = 2.dp
+            )
+        ) {
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp)
+            ) {
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Monitoreo Reciente",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.Black
+                    )
+
+                    TextButton(onClick = onSeeAll) {
+                        Text(
+                            "Ver Todo",
+                            color = Color(0xFF07983D),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                if (items.isEmpty()) {
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "Todavía no tienes monitoreos registrados.",
+                            color = Color.Gray,
+                            fontSize = 13.sp
+                        )
+                    }
+
+                } else {
+
+                    items.forEach { item ->
+
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 5.dp)
+                                .clickable {
+                                    onItemClick(item)
+                                },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = Color.White
+                            ),
+                            border = BorderStroke(
+                                1.dp,
+                                Color(0xFFE8E8E8)
+                            )
+                        ) {
+
+                            Column(
+                                modifier = Modifier.padding(10.dp)
+                            ) {
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+
+                                    Column(
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(
+                                            item.parcelName,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+
+                                        val dateText = remember(item.capturedAt) {
+                                            SimpleDateFormat(
+                                                "d 'de' MMMM 'de' yyyy",
+                                                Locale("es", "PE")
+                                            ).format(Date(item.capturedAt))
+                                        }
+
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                Icons.Default.CalendarToday,
+                                                null,
+                                                tint = Color(0xFF07983D),
+                                                modifier = Modifier.size(17.dp)
+                                            )
+
+                                            Spacer(Modifier.width(6.dp))
+
+                                            Text(
+                                                dateText,
+                                                fontSize = 13.sp
+                                            )
+                                        }
+                                    }
+
+                                    Icon(
+                                        Icons.Default.ChevronRight,
+                                        null,
+                                        tint = Color.Black
+                                    )
+                                }
+
+                                Spacer(Modifier.height(8.dp))
+
+                                Row(
+                                    horizontalArrangement =
+                                        Arrangement.spacedBy(6.dp)
+                                ) {
+
+                                    MonitoringMetric(
+                                        icon = Icons.Default.Park,
+                                        value = item.treesCount,
+                                        label = "Árboles",
+                                        modifier = Modifier.weight(1f),
+                                        color = Color(0xFF16B94B)
+                                    )
+
+                                    MonitoringMetric(
+                                        icon = Icons.Default.Eco,
+                                        value = item.leavesCount,
+                                        label = "Hojas",
+                                        modifier = Modifier.weight(1f),
+                                        color = Color(0xFF16B94B)
+                                    )
+
+                                    MonitoringMetric(
+                                        icon = Icons.Default.WarningAmber,
+                                        value = item.conditionsCount,
+                                        label = "Con condiciones",
+                                        modifier = Modifier.weight(1f),
+                                        color = Color(0xFFE66B19)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun MonitoringMetric(
+    icon: ImageVector,
+    value: Int,
+    label: String,
+    modifier: Modifier = Modifier,
+    color: Color
+) {
+
+    Column(
+        modifier = modifier
+            .background(
+                Color(0xFFEDF7EC),
+                RoundedCornerShape(12.dp)
+            )
+            .padding(vertical = 8.dp, horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier.size(25.dp)
+        )
+
+        Text(
+            value.toString(),
+            fontSize = 19.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        Text(
+            label,
+            fontSize = 11.sp,
+            color = Color.Black,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}

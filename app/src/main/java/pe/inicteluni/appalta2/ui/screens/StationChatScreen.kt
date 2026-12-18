@@ -27,8 +27,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
@@ -75,7 +77,7 @@ private val AssistantBubble = Color.White
 private val ErrorBubble = Color(0xFFFFEBEE)
 private val ErrorText = Color(0xFFC62828)
 
-private val SUGGESTIONS = listOf(
+val SUGGESTIONS = listOf(
     "¿Cómo está el clima ahora?",
     "¿Cuál fue la temperatura máxima de ayer?",
     "¿Cómo varió la humedad del suelo en los últimos 7 días?",
@@ -201,7 +203,7 @@ fun StationChatScreen(
 }
 
 @Composable
-private fun ChatTopBar(
+fun ChatTopBar(
     stationName: String,
     stationCode: String,
     canRestart: Boolean,
@@ -271,15 +273,18 @@ private fun ChatTopBar(
 }
 
 @Composable
-private fun WelcomeContent(
+fun WelcomeContent(
     stationName: String,
     modifier: Modifier = Modifier,
     onSuggestionClick: (String) -> Unit,
     onCommandsClick: () -> Unit
 ) {
+    val scrollState = rememberScrollState()
+
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(scrollState)
             .padding(horizontal = 20.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -350,7 +355,7 @@ private fun WelcomeContent(
 }
 
 @Composable
-private fun MessageBubble(message: ChatMessage) {
+fun MessageBubble(message: ChatMessage) {
     val background = when {
         message.fromUser -> UserBubble
         message.isError -> ErrorBubble
@@ -393,7 +398,7 @@ private fun MessageBubble(message: ChatMessage) {
 }
 
 @Composable
-private fun TypingBubble(consultingData: Boolean) {
+fun TypingBubble(consultingData: Boolean) {
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp, 16.dp, 16.dp, 4.dp))
@@ -417,7 +422,7 @@ private fun TypingBubble(consultingData: Boolean) {
 }
 
 @Composable
-private fun ChatInputBar(
+fun ChatInputBar(
     value: String,
     enabled: Boolean,
     commandMatches: List<QuickCommand>,
@@ -454,9 +459,9 @@ private fun ChatInputBar(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onCommandsClick, modifier = Modifier.size(44.dp)) {
-                Icon(Icons.Rounded.Bolt, contentDescription = "Preguntas rápidas", tint = PrimaryGreen)
-            }
+//            IconButton(onClick = onCommandsClick, modifier = Modifier.size(44.dp)) {
+//                Icon(Icons.Rounded.Bolt, contentDescription = "Preguntas rápidas", tint = PrimaryGreen)
+//            }
             Spacer(modifier = Modifier.width(4.dp))
             OutlinedTextField(
                 value = value,
@@ -492,7 +497,7 @@ private fun ChatInputBar(
 // Panel de preguntas rápidas: preguntas frecuentes y la lista completa de comandos, con descripción y ejemplo.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun QuickCommandsSheet(
+fun QuickCommandsSheet(
     questions: List<String>,
     groups: List<QuickCommandGroup>,
     periods: String,
@@ -621,7 +626,7 @@ private fun CommandItem(command: QuickCommand, onClick: () -> Unit) {
 // Botones de respuesta rápida bajo la respuesta del asistente (p. ej. tras "¿aire o suelo?")
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun QuickReplies(replies: List<String>, onClick: (String) -> Unit) {
+fun QuickReplies(replies: List<String>, onClick: (String) -> Unit) {
     FlowRow(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

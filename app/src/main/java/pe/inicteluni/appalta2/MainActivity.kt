@@ -37,6 +37,7 @@ import pe.inicteluni.appalta2.ui.viewmodels.CropFieldsViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.SplashViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.StationViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.DiagnosisSyncViewModel
+import pe.inicteluni.appalta2.ui.viewmodels.GeneralChatViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.UserViewModel
 
 class MainActivity : ComponentActivity() {
@@ -52,14 +53,40 @@ class MainActivity : ComponentActivity() {
         val dbManager = DatabaseManager(this)
         // applicationContext: el repositorio vive en un ViewModel y no debe retener la Activity
         val authRepository = AuthRepository(api, prefs, dbManager, applicationContext)
+        val cropFieldsRepository = CropFieldRepository(
+            api = RetrofitClient.cropFieldsApi,
+            databaseManager = dbManager
+        )
+
+        // Repositorio compartido para sincronización
+        val diagnosisSyncRepository = DiagnosisSyncRepository(
+            dbManager,
+            prefs,
+            api
+        )
 
         val authViewModel = viewModel { AuthViewModel(authRepository) }
         val splashViewModel = viewModel { SplashViewModel(authRepository) }
         val userViewModel = viewModel { UserViewModel(UserRepository(dbManager, prefs)) }
         val stationViewModel = viewModel { StationViewModel(StationRepository(api)) }
         val chatViewModel = viewModel { ChatViewModel(ChatRepository(RetrofitClient.agriSenseApi, api, prefs)) }
-        val cropFieldsViewModel = viewModel { CropFieldsViewModel(CropFieldRepository(RetrofitClient.cropFieldsApi)) }
-        val diagnosisSyncViewModel = viewModel { DiagnosisSyncViewModel(DiagnosisSyncRepository(dbManager, prefs, api)) }
+        // ViewModel del chat
+        val generalChatViewModel = viewModel {
+            GeneralChatViewModel(
+                repository = ChatRepository(
+                    RetrofitClient.agriSenseApi,
+                    api,
+                    prefs
+                ),
+                syncRepository = diagnosisSyncRepository,
+                userViewModel = userViewModel
+            )
+        }
+
+        val cropFieldsViewModel = viewModel {
+            CropFieldsViewModel(cropFieldsRepository)
+        }
+        val diagnosisSyncViewModel = viewModel { DiagnosisSyncViewModel(diagnosisSyncRepository) }
 
         enableEdgeToEdge()
         setContent {
@@ -70,6 +97,7 @@ class MainActivity : ComponentActivity() {
                         userViewModel = userViewModel,
                         stationViewModel = stationViewModel,
                         chatViewModel = chatViewModel,
+                        generalChatViewModel = generalChatViewModel,
                         diagnosisSyncViewModel = diagnosisSyncViewModel,
                         cropFieldsViewModel = cropFieldsViewModel)
                 }
@@ -84,6 +112,7 @@ fun AppNavigation(authViewModel: AuthViewModel,
                   userViewModel: UserViewModel,
                   stationViewModel: StationViewModel,
                   chatViewModel: ChatViewModel,
+                  generalChatViewModel: GeneralChatViewModel,
                   diagnosisSyncViewModel: DiagnosisSyncViewModel,
                   cropFieldsViewModel: CropFieldsViewModel){
     val navController = rememberNavController()
@@ -135,6 +164,7 @@ fun AppNavigation(authViewModel: AuthViewModel,
                 userViewModel,
                 stationViewModel,
                 chatViewModel,
+                generalChatViewModel,
                 diagnosisSyncViewModel,
                 cropFieldsViewModel,
                 onLogout = {

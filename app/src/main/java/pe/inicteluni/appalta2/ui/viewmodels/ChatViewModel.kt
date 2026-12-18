@@ -36,12 +36,14 @@ data class ChatUiState(
     val commandsError: String? = null
 )
 
+
 class ChatViewModel(
     private val repository: ChatRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ChatUiState())
     val state = _state.asStateFlow()
+
 
     private var sessionId = newSessionId()
     private var nextId = 0L
@@ -100,7 +102,7 @@ class ChatViewModel(
         }
 
         job = viewModelScope.launch {
-            repository.ask(current.stationCode, question, sessionId).collect { event ->
+            repository.ask(question, sessionId, current.stationCode).collect { event ->
                 when (event) {
                     is ChatStreamEvent.ConsultingData ->
                         _state.update { it.copy(consultingData = true) }

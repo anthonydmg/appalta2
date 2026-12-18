@@ -71,7 +71,11 @@ import kotlin.math.roundToInt
 import androidx.compose.material3.Card
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.DisposableEffect
 import pe.inicteluni.appalta2.ui.components.AgroclimaticReportContent
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 
 private fun logLongMessage(
     tag: String,
@@ -93,6 +97,10 @@ fun PhotoPreviewScreen(uri: String, id_diagnosis: Long, navController: NavContro
     val context = LocalContext.current
     val dbManager = remember { DatabaseManager(context) }
 
+    var selectedTree by remember(id_diagnosis) {
+        mutableStateOf<TreeUi?>(null)
+    }
+
     // Lista de plagas detectadas en esta foto específica
     val detectedSymptoms = remember { mutableStateListOf<LeafConditionUI>() }
 
@@ -103,6 +111,7 @@ fun PhotoPreviewScreen(uri: String, id_diagnosis: Long, navController: NavContro
 
 
     val agroViewModel: AgroclimaticViewModel = viewModel()
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     val isLoading by agroViewModel.isLoading.collectAsStateWithLifecycle()
     val events by agroViewModel.events.collectAsStateWithLifecycle()
@@ -110,6 +119,18 @@ fun PhotoPreviewScreen(uri: String, id_diagnosis: Long, navController: NavContro
     val report by agroViewModel.report.collectAsStateWithLifecycle()
     // val diagnoses_class = remember { mutableStateListOf<DiagnoseClass>() }
     // val imageUri = remember(uri) { Uri.parse(uri) }
+
+    LaunchedEffect(id_diagnosis) {
+        val tree = dbManager.getTreeAssociatedWithDiagnosis(id_diagnosis)
+
+        selectedTree = tree?.let {
+            TreeUi(
+                id = it.id,
+                code = it.code,
+                parcelName = it.parcelName?: ""
+            )
+        }
+    }
 
     LaunchedEffect(Unit) {
         detectedSymptoms.clear()
@@ -128,6 +149,33 @@ fun PhotoPreviewScreen(uri: String, id_diagnosis: Long, navController: NavContro
         //diagnoses_class.addAll(dbManager.getAllDiagnoseClass())
     }
 
+
+    DisposableEffect(lifecycleOwner, id_diagnosis) {
+
+        val observer = LifecycleEventObserver { _, event ->
+
+            if (event == Lifecycle.Event.ON_RESUME) {
+
+                val tree = dbManager.getTreeAssociatedWithDiagnosis(
+                    id_diagnosis
+                )
+
+                selectedTree = tree?.let {
+                    TreeUi(
+                        id = it.id,
+                        code = it.code,
+                        parcelName = it.parcelName?: ""
+                    )
+                }
+            }
+        }
+
+        lifecycleOwner.lifecycle.addObserver(observer)
+
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
     //val index_id = diagnoses_class.indexOfFirst { it.idModelClass == model_class_id }
     //val diagnose_cls = diagnoses_class.getOrNull(index_id)
 
@@ -365,7 +413,17 @@ fun PhotoPreviewScreen(uri: String, id_diagnosis: Long, navController: NavContro
 
                 }
 
-                HorizontalDivider(
+
+                TreeAssociationCard(
+                    selectedTree = selectedTree,
+                    onClick = {
+                        navController.navigate("assign_tree/$id_diagnosis")
+                    }
+                )
+
+                Spacer(Modifier.height(24.dp))
+
+                /*HorizontalDivider(
                     color = Color(0xFFEEEEEE),
                     thickness = 1.dp
                 )
@@ -494,7 +552,7 @@ fun PhotoPreviewScreen(uri: String, id_diagnosis: Long, navController: NavContro
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(16.dp))*/
             }
         }
     }

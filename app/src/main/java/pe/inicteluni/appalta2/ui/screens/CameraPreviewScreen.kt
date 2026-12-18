@@ -108,6 +108,14 @@ fun CameraPreviewScreen(
         onDispose { mtDamageClassifier.close() }
     }
 
+    var pendingCaptureUri by remember {
+        mutableStateOf<Uri?>(null)
+    }
+
+    var pendingCaptureBitmap by remember {
+        mutableStateOf<Bitmap?>(null)
+    }
+
     val dbManager = remember { DatabaseManager(context) }
     val diagnoses_class = remember { mutableStateListOf<DiagnoseClass>() }
 
@@ -234,8 +242,18 @@ fun CameraPreviewScreen(
 
     fun resetCaptureState() {
         isProcessing = false
+        isCapturing = false
+        isRefiningLocation = false
+
         capturedBitmap = null
         segmentationMask = null
+
+        pendingCaptureUri = null
+        pendingCaptureBitmap = null
+
+        pendingLocation = null
+        currentAccuracyMeters = null
+        showLocationDialog = false
     }
 
     fun saveOptimizedImage(
@@ -451,14 +469,65 @@ fun CameraPreviewScreen(
         }
     }
 
-    fun capturePhoto(currentLocation: ImageLocation?) {
+    fun refineCapturedLocation() {
+        if (isRefiningLocation) return
+
+        scope.launch {
+            isRefiningLocation = true
+            currentAccuracyMeters = null
+
+            try {
+                val location = imageLocationManager.getDeviceLocation(
+                    targetAccuracy = 10f,
+                    timeoutMillis = 10000L,
+                    onAccuracyUpdate = { accuracy ->
+                        currentAccuracyMeters = accuracy
+                    }
+                )
+
+                pendingLocation = location
+                currentAccuracyMeters = location?.accuracy
+
+                if (location?.accuracy != null &&
+                    location.accuracy <= 10f
+                ) {
+                    showLocationDialog = false
+
+                    val uri = pendingCaptureUri
+                    val bitmap = pendingCaptureBitmap
+
+                    if (uri != null && bitmap != null) {
+                        processAndAnalyzeImage(
+                            bitmap = bitmap,
+                            uri = uri,
+                            capturedLocation = location
+                        )
+                    }
+
+                } else {
+                    showLocationDialog = true
+                }
+
+            } catch (e: Exception) {
+                Log.e("GPS", "Error refinando ubicación", e)
+
+                pendingLocation = null
+                showLocationDialog = true
+
+            } finally {
+                isRefiningLocation = false
+            }
+        }
+    }
+
+
+    fun capturePhoto() {
         if (isCapturing || isProcessing) return
 
         scope.launch {
             isCapturing = true
 
             try {
-                // 1. Preparar archivo
                 val contentValues = ContentValues().apply {
                     put(
                         MediaStore.Images.Media.DISPLAY_NAME,
@@ -484,22 +553,13 @@ fun CameraPreviewScreen(
                     contentValues
                 ) ?: throw Exception("No se pudo crear el archivo")
 
-                // 2. Metadatos GPS: solo si tenemos ubicación
-                val metadata = ImageCapture.Metadata().apply {
-                    location = currentLocation?.let {
-                        imageLocationManager.toAndroidLocation(it)
-                    }
-                }
-
                 val outputStream = resolver.openOutputStream(uri)
                     ?: throw Exception("No se pudo abrir el archivo")
 
                 val outputOptions =
                     ImageCapture.OutputFileOptions.Builder(outputStream)
-                        .setMetadata(metadata)
                         .build()
 
-                // 3. Capturar fotografía
                 imageCapture.takePicture(
                     outputOptions,
                     ContextCompat.getMainExecutor(context),
@@ -511,31 +571,32 @@ fun CameraPreviewScreen(
                             outputStream.close()
                             isCapturing = false
 
-                            Toast.makeText(
-                                context,
-                                if (currentLocation != null) {
-                                    "Foto guardada con ubicación GPS"
-                                } else {
-                                    "Foto guardada sin ubicación GPS"
-                                },
-                                Toast.LENGTH_SHORT
-                            ).show()
-
                             scope.launch {
                                 try {
                                     val bitmap = withContext(Dispatchers.IO) {
                                         decodeBitmap(resolver, uri)
                                     }
 
-                                    processAndAnalyzeImage(
-                                        bitmap = bitmap,
-                                        uri = uri,
-                                        capturedLocation = currentLocation
-                                    )
+                                    // Congelar inmediatamente la fotografía.
+                                    pendingCaptureUri = uri
+                                    pendingCaptureBitmap = bitmap
+                                    capturedBitmap = bitmap
+
+                                    isProcessing = true
+
+                                    // Ahora sí, buscar una ubicación más precisa.
+                                    refineCapturedLocation()
 
                                 } catch (e: Exception) {
                                     resolver.delete(uri, null, null)
-                                    Log.e("Camera", "Error procesando imagen", e)
+
+                                    resetCaptureState()
+
+                                    Log.e(
+                                        "Camera",
+                                        "Error procesando imagen",
+                                        e
+                                    )
 
                                     Toast.makeText(
                                         context,
@@ -576,9 +637,9 @@ fun CameraPreviewScreen(
     }
 
     fun takePhoto() {
+
         if (isCapturing || isProcessing || isRefiningLocation) return
 
-        // La cámara sí es obligatoria
         val cameraGranted = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.CAMERA
@@ -591,55 +652,57 @@ fun CameraPreviewScreen(
             return
         }
 
-        scope.launch {
-            isRefiningLocation = true
-            currentAccuracyMeters = null
-
-            try {
-                // Intentar conseguir una ubicación precisa durante 10 segundos
-                val currentLocation = imageLocationManager.getDeviceLocation(
-                    targetAccuracy = 10f,
-                    timeoutMillis = 10000L,
-                    onAccuracyUpdate = { accuracy ->
-                        currentAccuracyMeters = accuracy
-                    }
-                )
-
-                isRefiningLocation = false
-
-                pendingLocation = currentLocation
-                currentAccuracyMeters = currentLocation?.accuracy
-
-                if (currentLocation?.accuracy != null &&
-                    currentLocation.accuracy <= 10f
-                ) {
-                    capturePhoto(currentLocation)
-                } else {
-                    // Si no alcanza el objetivo, preguntar al usuario
-                    showLocationDialog = true
-                }
-
-            } catch (e: Exception) {
-                isRefiningLocation = false
-
-                Log.e("GPS", "Error obteniendo ubicación", e)
-
-                pendingLocation = null
-                currentAccuracyMeters = null
-                showLocationDialog = true
-            }
-        }
+        capturePhoto()
     }
 
     val galleryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
+
         if (uri != null) {
-            try {
-                val bitmap = decodeBitmap(context.contentResolver, uri)
-                processAndAnalyzeImage(bitmap, uri)
-            } catch (e: Exception) {
-                Log.e("GALLERY", "Error al cargar imagen", e)
+            scope.launch {
+                try {
+                    isProcessing = true
+
+                    // Decodificar imagen
+                    val bitmap = withContext(Dispatchers.IO) {
+                        decodeBitmap(context.contentResolver, uri)
+                    }
+
+                    // Obtener ubicación desde los metadatos EXIF
+                    val exifLocation = withContext(Dispatchers.IO) {
+                        imageLocationManager.getExifLocation(uri)
+                    }
+
+                    Log.d(
+                        "GalleryLocation",
+                        """
+                    Imagen seleccionada:
+                    Latitud: ${exifLocation?.latitude}
+                    Longitud: ${exifLocation?.longitude}
+                    Precisión: ${exifLocation?.accuracy}
+                    Origen: ${exifLocation?.source}
+                    """.trimIndent()
+                    )
+
+                    // Procesar imagen utilizando la ubicación EXIF
+                    processAndAnalyzeImage(
+                        bitmap = bitmap,
+                        uri = uri,
+                        capturedLocation = exifLocation
+                    )
+
+                } catch (e: Exception) {
+                    isProcessing = false
+
+                    Log.e("GALLERY", "Error al cargar imagen", e)
+
+                    Toast.makeText(
+                        context,
+                        "Error al cargar imagen: ${e.message}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
             }
         }
     }
@@ -696,39 +759,6 @@ fun CameraPreviewScreen(
 
                 )
 
-                if (isRefiningLocation) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.55f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            tonalElevation = 6.dp,
-                            color = MaterialTheme.colorScheme.surface
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                CircularProgressIndicator()
-                                Text(
-                                    text = "Mejorando precisión de ubicación...",
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                Text(
-                                    text = currentAccuracyMeters?.let {
-                                        "Precisión actual: ${it.toInt()} m (objetivo ≤ 10 m)"
-                                    } ?: "Buscando señal GPS...",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
 
 
                 if (showLocationDialog) {
@@ -784,11 +814,20 @@ fun CameraPreviewScreen(
                             TextButton(
                                 onClick = {
                                     val locationToSave = pendingLocation
+                                    val uri = pendingCaptureUri
+                                    val bitmap = pendingCaptureBitmap
 
                                     showLocationDialog = false
-                                    pendingLocation = null
 
-                                    capturePhoto(locationToSave)
+                                    if (uri != null && bitmap != null) {
+                                        processAndAnalyzeImage(
+                                            bitmap = bitmap,
+                                            uri = uri,
+                                            capturedLocation = locationToSave
+                                        )
+                                    } else {
+                                        resetCaptureState()
+                                    }
                                 }
                             ) {
                                 Text(
@@ -804,11 +843,7 @@ fun CameraPreviewScreen(
                             TextButton(
                                 onClick = {
                                     showLocationDialog = false
-                                    pendingLocation = null
-                                    currentAccuracyMeters = null
-
-                                    // Iniciar nuevamente la búsqueda GPS
-                                    takePhoto()
+                                    refineCapturedLocation()
                                 }
                             ) {
                                 Text("Reintentar")
@@ -851,6 +886,41 @@ fun CameraPreviewScreen(
                             .matchParentSize()
                             .background(Color.White.copy(alpha = 0.7f))
                     )
+                }
+
+
+                if (isRefiningLocation) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.55f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            tonalElevation = 6.dp,
+                            color = MaterialTheme.colorScheme.surface
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                CircularProgressIndicator()
+                                Text(
+                                    text = "Mejorando precisión de ubicación...",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    text = currentAccuracyMeters?.let {
+                                        "Precisión actual: ${it.toInt()} m (objetivo ≤ 10 m)"
+                                    } ?: "Buscando señal GPS...",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
                 }
 
             }
@@ -942,7 +1012,9 @@ fun CameraPreviewScreen(
             }
         }
         // CAPA 4: Escáner (se muestra encima de todo mientras se procesa)
-        ScanningOverlay(isVisible = isProcessing && segmentationMask == null)
+        ScanningOverlay(isVisible = isProcessing &&
+                !isRefiningLocation &&
+                segmentationMask == null)
     }
 }
 

@@ -72,6 +72,7 @@ import pe.inicteluni.appalta2.network.soilMoisture
 import pe.inicteluni.appalta2.network.soilPh
 import pe.inicteluni.appalta2.network.soilTemperature
 import pe.inicteluni.appalta2.network.temperature
+import pe.inicteluni.appalta2.ui.components.AssistantFab
 import pe.inicteluni.appalta2.ui.viewmodels.StationViewModel
 
 val LiveGreen = Color(0xFF4CAF50)
@@ -100,6 +101,7 @@ val PressureIconTint = Color(0xFF6A1B9A)
 val SoilHumBg = Color(0xFFFFFDE7)
 val SoilHumIconBg = Color(0xFFFFF59D)
 val SoilHumIconTint = Color(0xFF827717)
+private const val ASSISTANT_HINT_MS = 6_000L
 
 @Composable
 fun StationDetailScreen(onBackClick: () -> Unit,
@@ -464,82 +466,6 @@ fun MapSectionCard(
     }
 }
 
-
-
-// Tiempo que la burbuja de ayuda queda visible al entrar a la estación
-private const val ASSISTANT_HINT_MS = 6_000L
-
-// Botón flotante que abre el chat del asistente IA de esta estación: la mascota AgriSense,
-// sin fondo, con una burbuja de ayuda al entrar a la pantalla.
-@Composable
-fun AssistantFab(showHint: Boolean, onClick: () -> Unit) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(targetValue = if (pressed) 0.9f else 1f, label = "assistantFabScale")
-    // Arranca oculta para que la burbuja entre con animación
-    val hintState = remember { MutableTransitionState(false) }
-    hintState.targetState = showHint
-
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        AnimatedVisibility(
-            visibleState = hintState,
-            enter = fadeIn() + slideInHorizontally { it / 3 },
-            exit = fadeOut() + slideOutHorizontally { it / 3 }
-        ) {
-            Surface(
-                onClick = onClick,
-                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 4.dp),
-                color = Color.White,
-                shadowElevation = 4.dp,
-                modifier = Modifier.padding(end = 4.dp)
-            ) {
-                Text(
-                    text = "¡Pregúntame!",
-                    color = PrimaryGreen,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                )
-            }
-        }
-
-        Box(
-            contentAlignment = Alignment.BottomCenter,
-            modifier = Modifier
-                .size(72.dp)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    role = Role.Button,
-                    onClick = onClick
-                )
-        ) {
-            // Sombra en el "suelo": el robot parece flotar sobre el contenido
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .graphicsLayer {
-                        scaleY = 0.2f
-                        transformOrigin = TransformOrigin(0.5f, 1f)
-                    }
-                    .background(
-                        Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.28f), Color.Transparent))
-                    )
-            )
-            Image(
-                painter = painterResource(R.drawable.ic_chat_assistant),
-                contentDescription = "Abrir asistente AgriSense",
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(bottom = 4.dp)
-            )
-        }
-    }
-}
 
 @Composable
 fun CustomTopBar(onBackClick: () -> Unit) {

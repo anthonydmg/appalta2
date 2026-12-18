@@ -31,21 +31,31 @@ import pe.inicteluni.appalta2.ui.viewmodels.DiagnosisSyncViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.StationViewModel
 import pe.inicteluni.appalta2.ui.viewmodels.UserViewModel
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.navigation.navArgument
+import kotlinx.coroutines.delay
+import pe.inicteluni.appalta2.ui.components.AssistantFab
 import pe.inicteluni.appalta2.ui.viewmodels.CropFieldsViewModel
+import pe.inicteluni.appalta2.ui.viewmodels.GeneralChatViewModel
 
+private const val ASSISTANT_HINT_MS = 6_000L
 @Composable
 fun MainScreen(
     navController: NavHostController,
     userViewModel: UserViewModel,
     stationViewModel: StationViewModel,
     chatViewModel: ChatViewModel,
+    generalChatViewModel: GeneralChatViewModel,
     diagnosisSyncViewModel: DiagnosisSyncViewModel,
     cropFieldsViewModel: CropFieldsViewModel,
     onLogout: () -> Unit){
     val innerNavController = rememberNavController()
     val backStackEntry by innerNavController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination?.route?: ""
+
     // Rutas que si deben mostrar NavegationBar
     val bottomBarRoutes = listOf(
         "home",
@@ -54,10 +64,17 @@ fun MainScreen(
         "station-detail",
         "mosaics"
     )
-
-
-
+    var showAssistantHint by rememberSaveable { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        delay(ASSISTANT_HINT_MS)
+        showAssistantHint = false
+    }
     Scaffold(
+        floatingActionButton = {
+            if (currentDestination == "home") {
+                AssistantFab(showHint = showAssistantHint, onClick = { innerNavController.navigate("chatbot") })
+            }
+        },
         bottomBar = {
             if (currentDestination in bottomBarRoutes) {
                 NavigationBar(
@@ -146,6 +163,7 @@ fun MainScreen(
                 HomeScreen(
                     innerNavController,
                     userViewModel,
+                    cropFieldsViewModel,
                     onLogout = {
                         onLogout()
                     })
@@ -180,6 +198,15 @@ fun MainScreen(
                     )
                 }
             }
+
+
+            composable("chatbot") {
+                    ChatBotScreen(
+                        viewModel = generalChatViewModel,
+                        onBackClick = { innerNavController.popBackStack() }
+                    )
+            }
+
 
             composable("history/{metricId}") { backStackEntry ->
                 val metricId = backStackEntry.arguments?.getString("metricId") ?: "temp"
@@ -238,6 +265,117 @@ fun MainScreen(
                     storageId = storageId,
                     onBackClick = {
                         innerNavController.popBackStack()
+                    }
+                )
+            }
+
+            composable(
+                route = "assign_tree/{diagnosisId}",
+                arguments = listOf(
+                    navArgument("diagnosisId") {
+                        type = NavType.LongType
+                    }
+                )
+            ) { backStackEntry ->
+
+                val diagnosisId = backStackEntry.arguments
+                    ?.getLong("diagnosisId")
+                    ?: return@composable
+
+                AssignTreeScreen(
+                    diagnosisId = diagnosisId,
+                    viewModel = cropFieldsViewModel,
+                    onBack = {
+                        innerNavController.popBackStack()
+                    },
+                    onCreateTree = {
+                        innerNavController.navigate("create_tree/$diagnosisId")
+                    },
+                    onAssignTree = { tree ->
+                        // Después conectaremos SQLite.
+                        innerNavController.popBackStack()
+                    }
+                )
+            }
+
+            composable("create_tree/{diagnosisId}") { backStackEntry ->
+                val diagnosisId = backStackEntry.arguments
+                    ?.getString("diagnosisId")
+                    ?.toLongOrNull()
+
+                if (diagnosisId != null) {
+                    CreateTreeScreen(
+                        viewModel = cropFieldsViewModel,
+                        userViewModel = userViewModel,
+                        diagnosisId = diagnosisId,
+                        onBack = {
+                            innerNavController.popBackStack()
+                        },
+                        onCreate = {
+                            innerNavController.popBackStack()
+                        }
+                    )
+                }
+            }
+
+            composable(
+                route = "monitoring-detail/{cropFieldId}/{dateKey}/{parcelName}",
+                arguments = listOf(
+                    navArgument("cropFieldId") {
+                        type = NavType.LongType
+                    },
+                    navArgument("dateKey") {
+                        type = NavType.StringType
+                    },
+                    navArgument("parcelName") {
+                        type = NavType.StringType
+                    }
+                )
+            ) { backStackEntry ->
+
+                val cropFieldId = backStackEntry.arguments
+                    ?.getLong("cropFieldId") ?: return@composable
+
+                val dateKey = backStackEntry.arguments
+                    ?.getString("dateKey") ?: return@composable
+
+                val parcelName = Uri.decode(
+                    backStackEntry.arguments?.getString("parcelName") ?: ""
+                )
+
+                MonitoringDetailScreen(
+                    cropFieldId = cropFieldId,
+                    dateKey = dateKey,
+                    parcelName = parcelName,
+                    userViewModel = userViewModel,
+
+                    onBackClick = {
+                        innerNavController.popBackStack()
+                    },
+
+                    onLeafClick = { diagnosisId, imagePath ->
+
+                        val encodedUri = Uri.encode(imagePath)
+
+                        innerNavController.navigate(
+                            "photoPreview/$encodedUri/$diagnosisId"
+                        )
+                    }
+                )
+            }
+
+            composable("all-monitorings") {
+                AllMonitoringScreen(
+                    userViewModel = userViewModel,
+                    onBackClick = {
+                        innerNavController.popBackStack()
+                    },
+                    onItemClick = { item ->
+                        val parcelName = Uri.encode(item.parcelName)
+
+                        innerNavController.navigate(
+                            "monitoring-detail/${item.cropFieldId}/${item.dateKey}/$parcelName"
+                        )
                     }
                 )
             }

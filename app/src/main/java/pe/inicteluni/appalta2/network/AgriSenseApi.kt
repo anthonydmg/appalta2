@@ -13,7 +13,10 @@ import retrofit2.http.Streaming
 
 data class ChatRequest(
     val question: String,
-    val session_id: String
+    val session_id: String,
+    val action_id: String? = null,
+    val sync_status: String? = null,
+    val synced_records: Int = 0
 )
 
 // Consultas rápidas ("/ahora", "/temp-suelo ayer"…): la lista la define el backend por estación
@@ -42,6 +45,13 @@ interface AgriSenseApi {
     suspend fun chatStream(
         @Header("Authorization") authorization: String,
         @Path("station_code") stationCode: String,
+        @Body request: ChatRequest
+    ): Response<ResponseBody>
+
+    @Streaming
+    @POST("v1/chatbot/stream")
+    suspend fun chatbotStream(
+        @Header("Authorization") authorization: String,
         @Body request: ChatRequest
     ): Response<ResponseBody>
 

@@ -1,6 +1,7 @@
 package pe.inicteluni.appalta2.network
 
 import okhttp3.MultipartBody
+import pe.inicteluni.appalta2.data.models.DetectedLeafConditionSyncItem
 import pe.inicteluni.appalta2.data.models.DiagnosisSyncRequest
 import pe.inicteluni.appalta2.data.models.DiagnosisSyncResponse
 import pe.inicteluni.appalta2.data.models.OptimizedImageBatchResponse
@@ -102,6 +103,60 @@ data class SensorMeasurementHistoryResponse(
     val measurements: List<SensorMeasurementHistoryItem>
 )
 
+
+data class TreesSyncRequest(
+    val trees: List<TreeSyncItem>
+)
+
+data class TreeSyncItem(
+    val client_uuid: String,
+    val code: String,
+    val field_code: String,
+    val local_number: Int,
+    val description: String?,
+    val latitude: Double?,
+    val longitude: Double?,
+    val location_accuracy: Double?,
+    val created_at: String
+)
+
+data class TreesSyncResponse(
+    val total_received: Int,
+    val total_registered: Int,
+    val total_failed: Int,
+    val results: List<TreeSyncItemResult>
+)
+
+data class TreeSyncItemResult(
+    val client_uuid: String,
+    val id_tree: Int?,
+    val sync_status: String,
+    val message: String
+)
+
+data class DiagnosisSyncRequest(
+    val diagnoses: List<DiagnosisSyncItem>
+)
+
+data class DiagnosisSyncItem(
+    val diagnosis_client_uuid: String,
+    val created_date: String,
+    val tree_client_uuid: String?,
+    val side_leaf: String,
+    val detected_leaf_conditions: List<DetectedLeafConditionSyncItem>,
+    val image_metadata: ImageMetadataSyncItem
+)
+
+data class ImageMetadataSyncItem(
+    val image_client_uuid: String,
+    val captured_at: String,
+    val latitude: Double?,
+    val longitude: Double?,
+    val location_accuracy: Double?
+)
+
+
+
 interface ApiService {
     @POST("v1/user/register")
     suspend fun register(@Body request: RegisterRequest): Response<Unit>
@@ -134,12 +189,18 @@ interface ApiService {
         @Query("end_time") endTime: Long? = null,
         @Query("limit") limit: Int? = null
     ): Response<SensorMeasurementHistoryResponse>
-
+    // Sincronización de diagnósticos: solo metadatos.
     @POST("v1/diagnoses/sync/metadata")
     suspend fun syncDiagnosisMetadata(
         @Header("Authorization") token: String,
         @Body request: DiagnosisSyncRequest
     ): Response<DiagnosisSyncResponse>
+
+    @POST("v1/diagnoses/sync/trees/metadata")
+    suspend fun syncTreesMetadata(
+        @Header("Authorization") token: String,
+        @Body request: TreesSyncRequest
+    ): Response<TreesSyncResponse>
 
     @Multipart
     @POST("v1/images/optimized/batch")

@@ -21,24 +21,55 @@ class CropFieldsViewModel(
     private val _uiState = MutableStateFlow(CropFieldsUiState())
     val uiState: StateFlow<CropFieldsUiState> = _uiState.asStateFlow()
 
+    /**
+     * Carga primero SQLite y luego intenta sincronizar con el servidor.
+     */
     fun loadCropFields() {
         viewModelScope.launch {
+
+            // 1. Mostrar inmediatamente los datos locales.
+            val cachedFields = repository.getCachedCropFields()
+
             _uiState.value = _uiState.value.copy(
+                cropFields = cachedFields,
                 isLoading = true,
                 error = null
             )
 
-            repository.getCropFieldsOverview()
+            // 2. Consultar servidor y actualizar SQLite.
+            repository.syncCropFields()
                 .onSuccess { cropFields ->
+
                     _uiState.value = CropFieldsUiState(
-                        cropFields = cropFields
+                        cropFields = cropFields,
+                        isLoading = false,
+                        error = null
                     )
                 }
                 .onFailure { error ->
-                    _uiState.value = CropFieldsUiState(
-                        error = error.message ?: "No se pudieron cargar las parcelas."
+
+                    // Mantener los datos locales.
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        error = error.message
+                            ?: "No se pudieron sincronizar las parcelas."
                     )
                 }
+        }
+    }
+
+    /**
+     * Solo consulta SQLite. No realiza peticiones HTTP.
+     */
+    fun loadCachedCropFields() {
+        viewModelScope.launch {
+            val cachedFields = repository.getCachedCropFields()
+
+            _uiState.value = _uiState.value.copy(
+                cropFields = cachedFields,
+                isLoading = false,
+                error = null
+            )
         }
     }
 }
